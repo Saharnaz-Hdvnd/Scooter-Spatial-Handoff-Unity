@@ -82,7 +82,7 @@ namespace ScooterHandoff
             Color hover = new Color(0.08f, 0.62f, 0.55f);
             string primary = runner.CurrentPhase == GuidancePhase.Work ? "Complete" :
                 runner.CurrentPhase == GuidancePhase.Complete ? "Choose task" : "Next";
-            AddOption(primary, new Vector3(-0.22f, 0.13f, -0.03f), () =>
+            AddOption(primary, new Vector3(-0.22f, 0.13f, 0.045f), () =>
             {
                 if (runner.CurrentPhase == GuidancePhase.Complete) UnityEngine.SceneManagement.SceneManager.LoadScene("task_selection");
                 else
@@ -92,21 +92,21 @@ namespace ScooterHandoff
                 }
             }, normal, hover);
             AddOption(runner.CurrentPhase == GuidancePhase.Recover ? "Resume" : "Back / recover",
-                new Vector3(0.22f, 0.13f, -0.03f), () =>
+                new Vector3(0.22f, 0.13f, 0.045f), () =>
                 {
                     if (runner.CurrentPhase == GuidancePhase.Recover) runner.ResumeFromRecover();
                     else runner.RequestBackOrRecover();
                 }, normal, hover);
-            AddOption(runner.IsPaused ? "Resume" : "Pause", new Vector3(-0.22f, -0.01f, -0.03f),
+            AddOption(runner.IsPaused ? "Resume" : "Pause", new Vector3(-0.22f, -0.01f, 0.045f),
                 runner.TogglePause, normal, hover);
-            AddOption("Safety notes", new Vector3(0.22f, -0.01f, -0.03f), runner.ToggleSafetyNote, normal, hover);
-            AddOption("Restart", new Vector3(-0.22f, -0.15f, -0.03f), () =>
+            AddOption("Safety notes", new Vector3(0.22f, -0.01f, 0.045f), runner.ToggleSafetyNote, normal, hover);
+            AddOption("Restart", new Vector3(-0.22f, -0.15f, 0.045f), () =>
             {
                 runner.eventLogger?.Record(StudyEventKind.TaskRestarted.ToString(),
                     runner.CurrentAction == null ? "" : runner.CurrentAction.actionId, runner.CurrentPhase.ToString(), "participant restarted task");
                 UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().name);
             }, normal, hover);
-            AddOption("Can't find tool/part", new Vector3(0.22f, -0.15f, -0.03f), runner.RequestHelp, normal, hover);
+            AddOption("Can't find tool/part", new Vector3(0.22f, -0.15f, 0.045f), runner.RequestHelp, normal, hover);
         }
 
         private void AddOption(string label, Vector3 position, System.Action action, Color normal, Color hover)

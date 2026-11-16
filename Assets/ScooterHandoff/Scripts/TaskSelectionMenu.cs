@@ -65,15 +65,15 @@ namespace ScooterHandoff
             Collider panelCollider = panel.GetComponent<Collider>();
             if (panelCollider != null) Destroy(panelCollider);
 
-            title = MakeText("Choose a task", 0.09f, center + facing * new Vector3(0f, 0.27f, -0.03f), facing, Color.white);
-            options = MakeText("", 0.055f, center + facing * new Vector3(0f, 0.02f, -0.03f), facing, Color.white);
+            title = MakeText("Choose a task", 0.09f, center + facing * new Vector3(0f, 0.27f, 0.035f), facing, Color.white);
+            options = MakeText("", 0.055f, center + facing * new Vector3(0f, 0.02f, 0.035f), facing, Color.white);
             Transform optionRoot = new GameObject("Task Selection Options").transform;
             optionRoot.SetPositionAndRotation(center, facing);
-            taskButtons[0] = QuestRayButton.Create(optionRoot, TaskNames[0], new Vector3(0f, 0.08f, -0.045f),
+            taskButtons[0] = QuestRayButton.Create(optionRoot, TaskNames[0], new Vector3(0f, 0.08f, 0.055f),
                 new Vector3(0.94f, 0.17f, 0.045f), () => OpenTask(0), new Color(0.08f, 0.36f, 0.34f), new Color(0.05f, 0.70f, 0.59f));
-            taskButtons[1] = QuestRayButton.Create(optionRoot, TaskNames[1], new Vector3(0f, -0.14f, -0.045f),
+            taskButtons[1] = QuestRayButton.Create(optionRoot, TaskNames[1], new Vector3(0f, -0.14f, 0.055f),
                 new Vector3(0.94f, 0.17f, 0.045f), () => OpenTask(1), new Color(0.36f, 0.24f, 0.10f), new Color(0.85f, 0.49f, 0.08f));
-            help = MakeText("Point with right controller and pull trigger to open a task", 0.032f, center + facing * new Vector3(0f, -0.30f, -0.03f), facing, new Color(0.78f, 0.91f, 0.90f));
+            help = MakeText("Point with right controller and pull trigger to open a task", 0.032f, center + facing * new Vector3(0f, -0.30f, 0.035f), facing, new Color(0.78f, 0.91f, 0.90f));
         }
 
         private TextMesh MakeText(string value, float size, Vector3 position, Quaternion rotation, Color color)

@@ -27,7 +27,7 @@ namespace ScooterHandoff
 
             GameObject textObject = new GameObject("Option Label");
             textObject.transform.SetParent(button.transform, false);
-            textObject.transform.localPosition = new Vector3(0f, 0f, -0.53f);
+            textObject.transform.localPosition = new Vector3(0f, 0f, 0.58f);
             textObject.transform.localScale = new Vector3(1f / size.x, 1f / size.y, 1f / size.z);
             TextMesh text = textObject.AddComponent<TextMesh>();
             text.text = label;

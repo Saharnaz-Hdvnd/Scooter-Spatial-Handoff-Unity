@@ -118,13 +118,13 @@ public static class StudySceneBuilder
         Collider backingCollider = backing.GetComponent<Collider>();
         if (backingCollider != null) Object.DestroyImmediate(backingCollider);
         TextMesh instruction = CreateText(panel.transform, "Instruction", "", 0.065f,
-            new Vector3(0f, 0.14f, -0.012f));
+            new Vector3(0f, 0.14f, 0.065f));
         instruction.color = Color.white;
         TextMesh status = CreateText(panel.transform, "Status", "", 0.032f,
-            new Vector3(0f, -0.015f, -0.012f));
+            new Vector3(0f, -0.015f, 0.065f));
         status.color = new Color(0.48f, 1f, 0.88f);
         TextMesh controls = CreateText(panel.transform, "Quest Controls", "",
-            0.021f, new Vector3(0f, -0.19f, -0.012f));
+            0.021f, new Vector3(0f, -0.19f, 0.065f));
         controls.color = new Color(0.9f, 0.95f, 0.95f);
         GuidancePanelView panelView = panel.AddComponent<GuidancePanelView>();
         panelView.runner = runner;
