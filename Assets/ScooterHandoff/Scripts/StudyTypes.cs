@@ -28,7 +28,10 @@ namespace ScooterHandoff
         InstructionRepeated,
         ActionCompleted,
         RecoveryResumed,
-        TaskCompleted
+        TaskCompleted,
+        PauseToggled,
+        HelpRequested,
+        TaskRestarted
     }
 
     public enum CompletionEvidence

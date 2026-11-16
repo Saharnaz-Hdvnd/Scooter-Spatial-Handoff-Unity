@@ -24,6 +24,8 @@ namespace ScooterHandoff
         private bool guidancePinned;
         private bool safetyNoteVisible;
         private bool initialized;
+        private bool paused;
+        private bool helpRequested;
 
         public GuidancePhase CurrentPhase { get { return phase; } }
         public TaskAction CurrentAction
@@ -35,6 +37,8 @@ namespace ScooterHandoff
             }
         }
         public bool IsReady { get { return phaseReady; } }
+        public bool IsPaused { get { return paused; } }
+        public bool IsHelpRequested { get { return helpRequested; } }
         public bool IsGuidancePinned { get { return guidancePinned; } }
         public bool IsSafetyNoteVisible { get { return safetyNoteVisible; } }
         public string CurrentSafetyNote { get { return CurrentAction == null ? "" : CurrentAction.safetyNote; } }
@@ -45,6 +49,8 @@ namespace ScooterHandoff
             {
                 TaskAction action = CurrentAction;
                 if (action == null) return phase == GuidancePhase.Complete ? "Task complete." : "";
+                if (paused) return "Paused. Select Pause again to continue.";
+                if (helpRequested) return "Need help finding the current tool or part? Recheck the step, then ask the facilitator if needed.";
                 if (safetyNoteVisible && !string.IsNullOrWhiteSpace(action.safetyNote)) return action.safetyNote;
                 switch (phase)
                 {
@@ -164,8 +170,36 @@ namespace ScooterHandoff
             SetReady(true, evidence + ": " + note);
         }
 
+        public void ConfirmCurrentPhaseReady()
+        {
+            if (paused || phase == GuidancePhase.Complete || phase == GuidancePhase.Recover) return;
+            helpRequested = false;
+            if (phase == GuidancePhase.Find)
+                SetReady(true, "participant manually confirmed target found; no automatic detection");
+            else if (phase == GuidancePhase.Align)
+                SetReady(true, "participant manually confirmed alignment; no automatic alignment detection");
+            else if (phase == GuidancePhase.Work)
+                ReportValidatedCompletion(CompletionEvidence.ParticipantConfirmed,
+                    "Participant reported action complete; no automatic physical verification");
+        }
+
+        public void TogglePause()
+        {
+            paused = !paused;
+            Log(StudyEventKind.PauseToggled, paused ? "paused" : "resumed");
+            NotifyState();
+        }
+
+        public void RequestHelp()
+        {
+            helpRequested = true;
+            Log(StudyEventKind.HelpRequested, "participant requested target/tool help");
+            NotifyState();
+        }
+
         public void RequestAdvance()
         {
+            if (paused) return;
             if (phase == GuidancePhase.Recover)
             {
                 ResumeFromRecover();
@@ -232,6 +266,7 @@ namespace ScooterHandoff
         {
             phaseReady = false;
             safetyNoteVisible = false;
+            helpRequested = false;
             if (phase == GuidancePhase.Find)
             {
                 phase = GuidancePhase.Align;

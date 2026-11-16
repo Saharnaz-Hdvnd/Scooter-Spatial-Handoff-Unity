@@ -1,108 +1,66 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
-using UnityEngine.XR;
 using UnityEngine.SceneManagement;
 
 namespace ScooterHandoff
 {
     /// <summary>
-    /// Quest controller adapter for the headset pilot. A confirms/advances a ready phase,
-    /// B enters or exits recovery, X pins guidance, Y reveals the current safety note, and
-    /// holding the right grip near an active target reports a pickup candidate. A records the
-    /// participant's report; facilitator observation is a separate study record.
+    /// Offline Quest controls for the user-controlled condition. A records the participant's
+    /// readiness/completion report. No controller input is treated as automatic part detection.
     /// </summary>
     public sealed class QuestControllerStudyInput : MonoBehaviour
     {
         public TaskGraphRunner runner;
-        public HandTargetProximitySensor proximitySensor;
-        public Transform xrOrigin;
-        public Transform handProxy;
-
-        private InputAction rightPosition;
-        private InputAction rightGrip;
         private InputAction confirm;
         private InputAction recover;
-        private InputAction pin;
+        private InputAction pause;
         private InputAction safetyNote;
+        private InputAction restart;
+        private InputAction help;
 
         private void OnEnable()
         {
-            rightPosition = new InputAction("Quest Right Controller Position", InputActionType.Value,
-                "<XRController>{RightHand}/devicePosition", expectedControlType: "Vector3");
-            rightGrip = new InputAction("Quest Right Grip", InputActionType.Button,
-                "<XRController>{RightHand}/gripPressed");
-            confirm = new InputAction("Quest A", InputActionType.Button,
-                "<XRController>{RightHand}/primaryButton");
-            recover = new InputAction("Quest B", InputActionType.Button,
-                "<XRController>{RightHand}/secondaryButton");
-            pin = new InputAction("Quest X", InputActionType.Button,
-                "<XRController>{LeftHand}/primaryButton");
-            safetyNote = new InputAction("Quest Y safety note", InputActionType.Button,
-                "<XRController>{LeftHand}/secondaryButton");
-
-            rightPosition.Enable();
-            rightGrip.Enable();
-            confirm.Enable();
-            recover.Enable();
-            pin.Enable();
-            safetyNote.Enable();
+            confirm = new InputAction("Quest A Next Complete", InputActionType.Button, "<XRController>{RightHand}/primaryButton");
+            recover = new InputAction("Quest B Back Recover", InputActionType.Button, "<XRController>{RightHand}/secondaryButton");
+            pause = new InputAction("Quest X Pause", InputActionType.Button, "<XRController>{LeftHand}/primaryButton");
+            safetyNote = new InputAction("Quest Y Safety Notes", InputActionType.Button, "<XRController>{LeftHand}/secondaryButton");
+            restart = new InputAction("Quest Left Stick Restart", InputActionType.Button, "<XRController>{LeftHand}/primary2DAxisClick");
+            help = new InputAction("Quest Right Stick Help", InputActionType.Button, "<XRController>{RightHand}/primary2DAxisClick");
+            confirm.Enable(); recover.Enable(); pause.Enable(); safetyNote.Enable(); restart.Enable(); help.Enable();
         }
 
         private void OnDisable()
         {
-            rightPosition?.Dispose();
-            rightGrip?.Dispose();
-            confirm?.Dispose();
-            recover?.Dispose();
-            pin?.Dispose();
-            safetyNote?.Dispose();
+            confirm?.Dispose(); recover?.Dispose(); pause?.Dispose(); safetyNote?.Dispose(); restart?.Dispose(); help?.Dispose();
         }
 
         private void Update()
         {
-            if (handProxy != null && rightPosition != null && rightPosition.enabled &&
-                rightPosition.activeControl != null && xrOrigin != null)
-            {
-                handProxy.position = xrOrigin.TransformPoint(rightPosition.ReadValue<Vector3>());
-            }
-
-            if (proximitySensor != null && rightGrip != null)
-                proximitySensor.SetGraspSignal(rightGrip.IsPressed());
-
             if (runner == null) return;
-            if (pin != null && pin.WasPressedThisFrame()) runner.TogglePinGuidance();
-            if (safetyNote != null && safetyNote.WasPressedThisFrame()) runner.ToggleSafetyNote();
-
-            if (recover != null && recover.WasPressedThisFrame())
+            if (pause.WasPressedThisFrame()) runner.TogglePause();
+            if (safetyNote.WasPressedThisFrame()) runner.ToggleSafetyNote();
+            if (help.WasPressedThisFrame()) runner.RequestHelp();
+            if (restart.WasPressedThisFrame())
+            {
+                runner.eventLogger?.Record(StudyEventKind.TaskRestarted.ToString(),
+                    runner.CurrentAction == null ? "" : runner.CurrentAction.actionId, runner.CurrentPhase.ToString(), "participant restarted task");
+                SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+                return;
+            }
+            if (recover.WasPressedThisFrame())
             {
                 if (runner.CurrentPhase == GuidancePhase.Recover) runner.ResumeFromRecover();
                 else runner.RequestBackOrRecover();
             }
-
-            if (confirm == null || !confirm.WasPressedThisFrame()) return;
-            if (runner.CurrentPhase == GuidancePhase.Complete)
+            if (confirm.WasPressedThisFrame())
             {
-                SceneManager.LoadScene("task_selection");
-                return;
-            }
-            if (runner.CurrentPhase == GuidancePhase.Align)
-            {
-                runner.ReportAlignmentReady("Facilitator/participant confirmed alignment with Quest A");
-                if (runner.condition == StudyCondition.UserControlled) runner.RequestAdvance();
-            }
-            else if (runner.CurrentPhase == GuidancePhase.Work)
-            {
-                runner.ReportValidatedCompletion(CompletionEvidence.ParticipantConfirmed,
-                    "Participant reported this action complete with Quest A; facilitator observation is recorded separately");
-                if (runner.condition == StudyCondition.UserControlled) runner.RequestAdvance();
-            }
-            else if (runner.CurrentPhase == GuidancePhase.Recover)
-            {
-                runner.ResumeFromRecover();
-            }
-            else if (runner.IsReady && runner.condition == StudyCondition.UserControlled)
-            {
-                runner.RequestAdvance();
+                if (runner.CurrentPhase == GuidancePhase.Complete) SceneManager.LoadScene("task_selection");
+                else if (runner.CurrentPhase == GuidancePhase.Recover) runner.ResumeFromRecover();
+                else
+                {
+                    runner.ConfirmCurrentPhaseReady();
+                    if (runner.condition == StudyCondition.UserControlled && runner.IsReady) runner.RequestAdvance();
+                }
             }
         }
     }

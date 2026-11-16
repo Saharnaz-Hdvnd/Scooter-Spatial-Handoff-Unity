@@ -16,6 +16,7 @@ namespace ScooterHandoff
         private TextMesh title;
         private TextMesh options;
         private TextMesh help;
+        private QuestRayButton[] taskButtons = new QuestRayButton[2];
         private int selected;
 
         private void OnEnable()
@@ -51,7 +52,7 @@ namespace ScooterHandoff
             Camera camera = Camera.main;
             Vector3 forward = camera != null ? Vector3.ProjectOnPlane(camera.transform.forward, Vector3.up).normalized : Vector3.forward;
             if (forward.sqrMagnitude < 0.01f) forward = Vector3.forward;
-            Quaternion facing = Quaternion.LookRotation(forward, Vector3.up);
+            Quaternion facing = Quaternion.LookRotation(-forward, Vector3.up);
             Vector3 center = camera != null ? camera.transform.position + forward * 1.55f : new Vector3(0f, 1.55f, 1.55f);
 
             GameObject panel = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -66,7 +67,13 @@ namespace ScooterHandoff
 
             title = MakeText("Choose a task", 0.09f, center + facing * new Vector3(0f, 0.27f, -0.03f), facing, Color.white);
             options = MakeText("", 0.055f, center + facing * new Vector3(0f, 0.02f, -0.03f), facing, Color.white);
-            help = MakeText("Select: left controller X    Open: right controller A", 0.032f, center + facing * new Vector3(0f, -0.30f, -0.03f), facing, new Color(0.78f, 0.91f, 0.90f));
+            Transform optionRoot = new GameObject("Task Selection Options").transform;
+            optionRoot.SetPositionAndRotation(center, facing);
+            taskButtons[0] = QuestRayButton.Create(optionRoot, TaskNames[0], new Vector3(0f, 0.08f, -0.045f),
+                new Vector3(0.94f, 0.17f, 0.045f), () => OpenTask(0), new Color(0.08f, 0.36f, 0.34f), new Color(0.05f, 0.70f, 0.59f));
+            taskButtons[1] = QuestRayButton.Create(optionRoot, TaskNames[1], new Vector3(0f, -0.14f, -0.045f),
+                new Vector3(0.94f, 0.17f, 0.045f), () => OpenTask(1), new Color(0.36f, 0.24f, 0.10f), new Color(0.85f, 0.49f, 0.08f));
+            help = MakeText("Point with right controller and pull trigger to open a task", 0.032f, center + facing * new Vector3(0f, -0.30f, -0.03f), facing, new Color(0.78f, 0.91f, 0.90f));
         }
 
         private TextMesh MakeText(string value, float size, Vector3 position, Quaternion rotation, Color color)
@@ -84,8 +91,10 @@ namespace ScooterHandoff
             if (options == null) return;
             string first = (selected == 0 ? ">  " : "   ") + TaskNames[0];
             string second = (selected == 1 ? ">  " : "   ") + TaskNames[1];
-            options.text = first + "\n\n" + second;
-            options.color = selected == 0 ? new Color(0.38f, 1f, 0.89f) : new Color(1f, 0.72f, 0.28f);
+            options.text = "";
+            options.gameObject.SetActive(false);
+            if (taskButtons[0] != null) taskButtons[0].SetHighlighted(selected == 0);
+            if (taskButtons[1] != null) taskButtons[1].SetHighlighted(selected == 1);
         }
 
         private static bool KeyPressed(Key key)
@@ -93,8 +102,11 @@ namespace ScooterHandoff
             return Keyboard.current != null && Keyboard.current[key].wasPressedThisFrame;
         }
 
-        private void OpenSelected()
+        private void OpenSelected() { OpenTask(selected); }
+
+        private void OpenTask(int index)
         {
+            selected = index;
             SceneManager.LoadScene(SceneNames[selected]);
         }
     }

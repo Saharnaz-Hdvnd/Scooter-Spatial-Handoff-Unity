@@ -105,21 +105,33 @@ public static class StudySceneBuilder
         handSensor.runner = runner;
         handSensor.handPosition = handProxy.transform;
 
-        GameObject panel = new GameObject("Guidance Panel");
-        panel.transform.position = new Vector3(0f, 1.7f, -1.7f);
-        TextMesh instruction = CreateText(panel.transform, "Instruction", "", 0.08f,
-            new Vector3(0f, 0f, 0f));
-        TextMesh status = CreateText(panel.transform, "Status", "", 0.055f,
-            new Vector3(0f, -0.18f, 0f));
-        TextMesh controls = CreateText(panel.transform, "Desktop Controls",
-            "DESKTOP SIM  F Find  G Pickup  L Align  C Confirm\nSpace Advance  Esc Recover  Enter Resume  P Pin  R Repeat",
-            0.020f, new Vector3(0f, -0.34f, 0f));
+        GameObject panel = new GameObject("Room-Anchored Guidance Card");
+        panel.transform.position = new Vector3(0f, 1.55f, -1.7f);
+        GameObject backing = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        backing.name = "Guidance Card Backing";
+        backing.transform.SetParent(panel.transform, false);
+        backing.transform.localPosition = new Vector3(0f, -0.04f, 0.035f);
+        backing.transform.localScale = new Vector3(1.35f, 0.58f, 0.035f);
+        Renderer backingRenderer = backing.GetComponent<Renderer>();
+        backingRenderer.material = new Material(Shader.Find("Unlit/Color"));
+        backingRenderer.material.color = new Color(0.025f, 0.075f, 0.085f, 0.96f);
+        Collider backingCollider = backing.GetComponent<Collider>();
+        if (backingCollider != null) Object.DestroyImmediate(backingCollider);
+        TextMesh instruction = CreateText(panel.transform, "Instruction", "", 0.065f,
+            new Vector3(0f, 0.14f, -0.012f));
+        instruction.color = Color.white;
+        TextMesh status = CreateText(panel.transform, "Status", "", 0.032f,
+            new Vector3(0f, -0.015f, -0.012f));
+        status.color = new Color(0.48f, 1f, 0.88f);
+        TextMesh controls = CreateText(panel.transform, "Quest Controls", "",
+            0.021f, new Vector3(0f, -0.19f, -0.012f));
+        controls.color = new Color(0.9f, 0.95f, 0.95f);
         GuidancePanelView panelView = panel.AddComponent<GuidancePanelView>();
         panelView.runner = runner;
         panelView.instructionText = instruction;
         panelView.statusText = status;
         panelView.controlsText = controls;
-        panel.AddComponent<FaceMainCamera>();
+        panel.AddComponent<WorldAnchoredInstructionPanel>();
 
         string[] targetIds = plan.actions
             .Where(a => a != null && a.targetIds != null)

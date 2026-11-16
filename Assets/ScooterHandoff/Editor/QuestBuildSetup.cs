@@ -35,6 +35,7 @@ public static class QuestBuildSetup
     public static void ConfigureBuildAndDeploy()
     {
         TaskSelectionSceneBuilder.CreateTaskSelectionScene();
+        StudySceneBuilder.BuildCoreStudyScenes();
         ConfigureProject();
         ConfigureScenes();
         ConfigureTaskSelectionScene();
@@ -163,6 +164,11 @@ public static class QuestBuildSetup
         if (camera.GetComponent<ARCameraManager>() == null) camera.gameObject.AddComponent<ARCameraManager>();
         if (camera.GetComponent<ARCameraBackground>() == null) camera.gameObject.AddComponent<ARCameraBackground>();
         if (scene.GetRootGameObjects().All(go => go.GetComponent<ARSession>() == null)) new GameObject("AR Session").AddComponent<ARSession>();
+        var rayObject = scene.GetRootGameObjects().FirstOrDefault(go => go.GetComponent<QuestRayInteractor>() != null);
+        if (rayObject == null) rayObject = new GameObject("Quest Ray Interactor");
+        var rayInteractor = rayObject.GetComponent<QuestRayInteractor>();
+        if (rayInteractor == null) rayInteractor = rayObject.AddComponent<QuestRayInteractor>();
+        rayInteractor.xrOrigin = camera.transform.parent;
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene);
     }
@@ -183,7 +189,6 @@ public static class QuestBuildSetup
             if (managerObject == null) throw new System.Exception("Task Manager missing in " + path);
             var runner = managerObject.GetComponent<TaskGraphRunner>();
             runner.condition = StudyCondition.UserControlled;
-            var sensor = managerObject.GetComponent<HandTargetProximitySensor>();
             var oldInput = managerObject.GetComponent<DesktopStudyInput>();
             if (oldInput != null) oldInput.enabled = false;
 
@@ -223,66 +228,51 @@ public static class QuestBuildSetup
             if (scene.GetRootGameObjects().All(go => go.GetComponent<ARSession>() == null))
                 new GameObject("AR Session").AddComponent<ARSession>();
 
-            ConfigureAutomaticVision(scene, camera, managerObject, runner);
+            ConfigureOfflineGuidance(scene, managerObject, runner);
 
-            Transform handProxy = managerObject.transform.Find("Quest Right Controller Proxy");
-            if (handProxy == null)
-            {
-                var proxyObject = new GameObject("Quest Right Controller Proxy");
-                handProxy = proxyObject.transform;
-                handProxy.SetParent(managerObject.transform, false);
-            }
-            sensor.runner = runner;
-            sensor.handPosition = handProxy;
             var questInput = managerObject.GetComponent<QuestControllerStudyInput>();
             if (questInput == null) questInput = managerObject.AddComponent<QuestControllerStudyInput>();
             questInput.runner = runner;
-            questInput.proximitySensor = sensor;
-            questInput.xrOrigin = rig;
-            questInput.handProxy = handProxy;
+            var rayInteractor = managerObject.GetComponent<QuestRayInteractor>();
+            if (rayInteractor == null) rayInteractor = managerObject.AddComponent<QuestRayInteractor>();
+            rayInteractor.xrOrigin = rig;
 
             var panelView = scene.GetRootGameObjects()
                 .SelectMany(root => root.GetComponentsInChildren<GuidancePanelView>(true)).FirstOrDefault();
             if (panelView != null && panelView.controlsText != null)
-                panelView.controlsText.text = "QUEST CONTROLS\nA: Complete / Next when ready\nB: Back / Recover\nX: Pin guidance\nY: Safety notes (show or hide)\nGrip: pickup candidate\nTask completion: A returns to task chooser";
+                panelView.controlsText.text = "Point with right controller; pull trigger to choose.\nA/B/X/Y and stick clicks are also available.\nPart recognition and alignment are manual.";
 
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
         }
     }
 
-    private static void ConfigureAutomaticVision(Scene scene, Camera camera, GameObject managerObject, TaskGraphRunner runner)
+    private static void ConfigureOfflineGuidance(Scene scene, GameObject managerObject, TaskGraphRunner runner)
     {
-        var cameraAccess = camera.GetComponent<PassthroughCameraAccess>();
-        if (cameraAccess == null) cameraAccess = camera.gameObject.AddComponent<PassthroughCameraAccess>();
-        cameraAccess.RequestedResolution = new Vector2Int(640, 480);
-
-        var raycast = managerObject.GetComponent<EnvironmentRaycastManager>();
-        if (raycast == null) raycast = managerObject.AddComponent<EnvironmentRaycastManager>();
-        raycast.enabled = true;
-
+        // Keep passthrough presentation available, but do not request or upload camera frames
+        // for SAM. The guidance flow is entirely local and participant-controlled.
         var vision = managerObject.GetComponent<LiveTargetSegmentationClient>();
-        if (vision == null) vision = managerObject.AddComponent<LiveTargetSegmentationClient>();
-        vision.runner = runner;
-        vision.cameraAccess = cameraAccess;
-        vision.environmentRaycastManager = raycast;
-        vision.maximumMaskAreaFraction = 0.35f;
-        var targetCueController = scene.GetRootGameObjects()
-            .SelectMany(root => root.GetComponentsInChildren<ActiveTargetCueController>(true))
-            .FirstOrDefault();
-        vision.targetCueController = targetCueController;
-        vision.inferenceEndpoint = System.Environment.GetEnvironmentVariable("SCOOTER_SAM2_ENDPOINT") ?? "";
-
-        // Quest builds must use live detections, not desktop placeholder cubes or gaze-only readiness.
+        if (vision != null)
+        {
+            vision.inferenceEndpoint = "";
+            vision.enabled = false;
+        }
         var gazeAcquisition = managerObject.GetComponent<HeadPoseTargetAcquisition>();
         if (gazeAcquisition != null) gazeAcquisition.enabled = false;
+        var handSensor = managerObject.GetComponent<HandTargetProximitySensor>();
+        if (handSensor != null) handSensor.enabled = false;
         foreach (var cueController in scene.GetRootGameObjects()
             .SelectMany(root => root.GetComponentsInChildren<ActiveTargetCueController>(true)))
             cueController.enabled = false;
         foreach (var target in scene.GetRootGameObjects()
             .SelectMany(root => root.GetComponentsInChildren<SpatialTargetAnchor>(true)))
+        {
             target.SetCueActive(false);
-
+            if (target.targetRenderer != null) target.targetRenderer.enabled = false;
+            if (target.targetCollider != null) target.targetCollider.enabled = false;
+        }
+        GameObject desktopTable = scene.GetRootGameObjects().FirstOrDefault(go => go.name == "Desktop Pilot Table");
+        if (desktopTable != null) desktopTable.SetActive(false);
         EditorSceneManager.MarkSceneDirty(scene);
     }
 }
