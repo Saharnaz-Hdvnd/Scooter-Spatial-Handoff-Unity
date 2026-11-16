@@ -61,6 +61,16 @@ public static class QuestBuildSetup
 
     private static void ConfigureProject()
     {
+        // Passthrough Camera Access is required for live Quest RGB frames. PCA also
+        // requires passthrough support in Meta's project manifest configuration.
+        var metaProjectConfig = OVRProjectConfig.CachedProjectConfig;
+        if (metaProjectConfig == null)
+            throw new System.Exception("Meta Quest project configuration is unavailable.");
+        metaProjectConfig.isPassthroughCameraAccessEnabled = true;
+        if (metaProjectConfig.insightPassthroughSupport == OVRProjectConfig.FeatureSupport.None)
+            metaProjectConfig.insightPassthroughSupport = OVRProjectConfig.FeatureSupport.Supported;
+        EditorUtility.SetDirty(metaProjectConfig);
+
         PlayerSettings.productName = "Scooter Spatial Handoff Study";
         PlayerSettings.companyName = "Saharnaz Hdvnd";
         PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, "com.saharnaz.scooterhandoffstudy");
@@ -256,6 +266,11 @@ public static class QuestBuildSetup
         vision.runner = runner;
         vision.cameraAccess = cameraAccess;
         vision.environmentRaycastManager = raycast;
+        vision.maximumMaskAreaFraction = 0.35f;
+        var targetCueController = scene.GetRootGameObjects()
+            .SelectMany(root => root.GetComponentsInChildren<ActiveTargetCueController>(true))
+            .FirstOrDefault();
+        vision.targetCueController = targetCueController;
         vision.inferenceEndpoint = System.Environment.GetEnvironmentVariable("SCOOTER_SAM2_ENDPOINT") ?? "";
 
         // Quest builds must use live detections, not desktop placeholder cubes or gaze-only readiness.
