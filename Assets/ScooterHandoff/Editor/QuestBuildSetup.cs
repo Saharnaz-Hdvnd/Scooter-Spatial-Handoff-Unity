@@ -116,6 +116,7 @@ public static class QuestBuildSetup
         EnableFeature<OculusTouchControllerProfile>(openXr);
         EnableFeature<HandInteractionProfile>(openXr);
         EnableFeature<ARCameraFeature>(openXr);
+        openXr.GetFeature<ARCameraFeature>().passthroughPreSplashScreen = false;
         EnableFeature<ARSessionFeature>(openXr);
         openXr.renderMode = OpenXRSettings.RenderMode.SinglePassInstanced;
         EditorUtility.SetDirty(openXr);
