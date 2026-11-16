@@ -3,6 +3,11 @@
   <uses-permission android:name="horizonos.permission.HEADSET_CAMERA" />
   <uses-permission android:name="android.permission.INTERNET" />
   <application android:usesCleartextTraffic="false">
-    <activity android:name="com.unity3d.player.UnityPlayerGameActivity" android:exported="true" />
+    <activity android:name="com.unity3d.player.UnityPlayerGameActivity" android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity>
   </application>
 </manifest>
