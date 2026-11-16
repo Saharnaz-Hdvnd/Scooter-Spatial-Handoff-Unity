@@ -28,14 +28,14 @@ namespace ScooterHandoff
             GameObject textObject = new GameObject("Option Label");
             textObject.transform.SetParent(button.transform, false);
             textObject.transform.localPosition = new Vector3(0f, 0f, 0.58f);
-            textObject.transform.localScale = new Vector3(1f / size.x, 1f / size.y, 1f / size.z);
+            textObject.transform.localScale = new Vector3(-1f / size.x, 1f / size.y, 1f / size.z);
             TextMesh text = textObject.AddComponent<TextMesh>();
             text.text = label;
             text.anchor = TextAnchor.MiddleCenter;
             text.alignment = TextAlignment.Center;
-            text.characterSize = label.Length > 15 ? 0.022f : 0.03f;
+            text.characterSize = label.Length > 15 ? 0.014f : 0.019f;
             text.fontSize = 48;
-            text.color = Color.white;
+            text.color = new Color(0.98f, 1f, 1f);
             return choice;
         }
 
