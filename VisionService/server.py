@@ -33,6 +33,7 @@ MASK_MAX_SIDE = int(os.environ.get("MASK_MAX_SIDE", "384"))
 REQUIRE_SPATIAL_PROMPT = os.environ.get("REQUIRE_SPATIAL_PROMPT", "true").lower() == "true"
 MAX_MASK_AREA_FRACTION = float(os.environ.get("MAX_MASK_AREA_FRACTION", "0.35"))
 SERVICE_TOKEN = os.environ.get("SCOOTER_SERVICE_TOKEN", "")
+TAILSCALE_ALLOWED_USER = os.environ.get("SCOOTER_ALLOWED_TAILSCALE_USER", "").strip().casefold()
 
 app = FastAPI(title="Scooter Handoff SAM 2", version="1.1")
 sam_predictor: Any = None
@@ -107,11 +108,21 @@ def health() -> dict[str, Any]:
 
 
 @app.post("/infer")
-def infer(request: InferenceRequest, authorization: str | None = Header(default=None)) -> dict[str, Any]:
-    if not SERVICE_TOKEN:
-        raise HTTPException(status_code=503, detail="Service token is not configured")
-    if authorization != f"Bearer {SERVICE_TOKEN}":
-        raise HTTPException(status_code=401, detail="Invalid service token")
+def infer(
+    request: InferenceRequest,
+    authorization: str | None = Header(default=None),
+    tailscale_user_login: str | None = Header(default=None, alias="Tailscale-User-Login"),
+) -> dict[str, Any]:
+    if TAILSCALE_ALLOWED_USER:
+        # Authenticate only through trusted Tailscale Serve identity headers.
+        # The API must listen on loopback so callers cannot forge this header directly.
+        if (tailscale_user_login or "").strip().casefold() != TAILSCALE_ALLOWED_USER:
+            raise HTTPException(status_code=401, detail="Caller is not the allowed Tailscale user")
+    else:
+        if not SERVICE_TOKEN:
+            raise HTTPException(status_code=503, detail="No API credential is configured")
+        if authorization != f"Bearer {SERVICE_TOKEN}":
+            raise HTTPException(status_code=401, detail="Invalid service token")
     try:
         load_models()
     except Exception as exc:
