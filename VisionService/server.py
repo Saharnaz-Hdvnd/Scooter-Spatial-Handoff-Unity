@@ -77,10 +77,11 @@ def load_models() -> None:
 
         model = build_sam2(SAM2_CONFIG, str(SAM2_CHECKPOINT), device=DEVICE)
         sam_predictor = SAM2ImagePredictor(model)
-        grounding_processor = AutoProcessor.from_pretrained(GROUNDING_MODEL_ID)
-        grounding_model = AutoModelForZeroShotObjectDetection.from_pretrained(
-            GROUNDING_MODEL_ID
-        ).to(DEVICE).eval()
+        if not REQUIRE_SPATIAL_PROMPT:
+            grounding_processor = AutoProcessor.from_pretrained(GROUNDING_MODEL_ID)
+            grounding_model = AutoModelForZeroShotObjectDetection.from_pretrained(
+                GROUNDING_MODEL_ID
+            ).to(DEVICE).eval()
         load_error = None
     except Exception as exc:
         load_error = f"{type(exc).__name__}: {exc}"
@@ -99,10 +100,10 @@ def startup() -> None:
 @app.get("/health")
 def health() -> dict[str, Any]:
     return {
-        "ready": sam_predictor is not None and grounding_model is not None,
+        "ready": sam_predictor is not None and (REQUIRE_SPATIAL_PROMPT or grounding_model is not None),
         "device": DEVICE,
         "cuda": torch.cuda.is_available(),
-        "modelsLoaded": sam_predictor is not None and grounding_model is not None,
+        "modelsLoaded": sam_predictor is not None and (REQUIRE_SPATIAL_PROMPT or grounding_model is not None),
         "error": load_error,
     }
 
