@@ -46,6 +46,7 @@ class TargetPrompt(BaseModel):
     label: str
     # Normalized image coordinates, origin at upper-left. Derived from a calibrated
     # researcher-authored SpatialTargetAnchor; never selected by the participant.
+    hasPoint: bool = False
     pointX: Optional[float] = Field(default=None, ge=0.0, le=1.0)
     pointY: Optional[float] = Field(default=None, ge=0.0, le=1.0)
 
@@ -135,7 +136,7 @@ def infer(request: InferenceRequest, authorization: str | None = Header(default=
             base_score = 0.0
             point_coords = None
             point_labels = None
-            normalized_point = target.pointX is not None and target.pointY is not None
+            normalized_point = target.hasPoint and target.pointX is not None and target.pointY is not None
 
             # Prefer a spatially calibrated prompt point. It is projected from the
             # active target's Unity anchor into this camera frame, so the participant
