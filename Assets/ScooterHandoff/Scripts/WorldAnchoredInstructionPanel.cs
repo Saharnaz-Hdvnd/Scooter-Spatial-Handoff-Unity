@@ -16,7 +16,8 @@ namespace ScooterHandoff
             if (camera == null) return;
             Vector3 horizontalForward = Vector3.ProjectOnPlane(camera.transform.forward, Vector3.up).normalized;
             if (horizontalForward.sqrMagnitude < 0.001f) horizontalForward = Vector3.forward;
-            Vector3 position = camera.transform.position + horizontalForward * distanceMeters + Vector3.up * heightOffsetMeters;
+            Vector3 position = camera.transform.position + horizontalForward * 1.42f
+                - camera.transform.right * 0.38f + Vector3.up * 0.26f;
             transform.SetPositionAndRotation(position, Quaternion.LookRotation(-horizontalForward, Vector3.up));
         }
     }
