@@ -53,36 +53,39 @@ namespace ScooterHandoff
             Vector3 forward = camera != null ? Vector3.ProjectOnPlane(camera.transform.forward, Vector3.up).normalized : Vector3.forward;
             if (forward.sqrMagnitude < 0.01f) forward = Vector3.forward;
             Quaternion facing = Quaternion.LookRotation(-forward, Vector3.up);
-            Vector3 center = camera != null ? camera.transform.position + forward * 1.55f : new Vector3(0f, 1.55f, 1.55f);
+            Vector3 center = camera != null ? camera.transform.position + forward * 1.75f : new Vector3(0f, 1.55f, 1.75f);
 
             GameObject panel = GameObject.CreatePrimitive(PrimitiveType.Cube);
             panel.name = "Task Selection Panel";
             panel.transform.SetPositionAndRotation(center, facing);
-            panel.transform.localScale = new Vector3(1.35f, 0.82f, 0.035f);
+            panel.transform.localScale = new Vector3(0.96f, 0.62f, 0.025f);
             Renderer panelRenderer = panel.GetComponent<Renderer>();
-            panelRenderer.material = new Material(Shader.Find("Unlit/Color"));
-            panelRenderer.material.color = new Color(0.035f, 0.10f, 0.12f, 0.96f);
+            Shader glassShader = Shader.Find("Unlit/Transparent");
+            if (glassShader == null) glassShader = Shader.Find("Sprites/Default");
+            panelRenderer.material = new Material(glassShader);
+            panelRenderer.material.color = new Color(0.82f, 0.92f, 0.91f, 0.78f);
             Collider panelCollider = panel.GetComponent<Collider>();
             if (panelCollider != null) Destroy(panelCollider);
 
-            title = MakeText("Choose a task", 0.09f, center + facing * new Vector3(0f, 0.27f, 0.035f), facing, Color.white);
+            title = MakeText("Choose a task", 0.052f, center + facing * new Vector3(0f, 0.20f, 0.022f), facing, new Color(0.03f, 0.20f, 0.19f));
             options = MakeText("", 0.055f, center + facing * new Vector3(0f, 0.02f, 0.035f), facing, Color.white);
             Transform optionRoot = new GameObject("Task Selection Options").transform;
             optionRoot.SetPositionAndRotation(center, facing);
-            taskButtons[0] = QuestRayButton.Create(optionRoot, TaskNames[0], new Vector3(0f, 0.08f, 0.055f),
-                new Vector3(0.94f, 0.17f, 0.045f), () => OpenTask(0), new Color(0.08f, 0.36f, 0.34f), new Color(0.05f, 0.70f, 0.59f));
-            taskButtons[1] = QuestRayButton.Create(optionRoot, TaskNames[1], new Vector3(0f, -0.14f, 0.055f),
-                new Vector3(0.94f, 0.17f, 0.045f), () => OpenTask(1), new Color(0.36f, 0.24f, 0.10f), new Color(0.85f, 0.49f, 0.08f));
-            help = MakeText("Point with right controller and pull trigger to open a task", 0.032f, center + facing * new Vector3(0f, -0.30f, 0.035f), facing, new Color(0.78f, 0.91f, 0.90f));
+            taskButtons[0] = QuestRayButton.Create(optionRoot, TaskNames[0], new Vector3(0f, 0.055f, 0.04f),
+                new Vector3(0.70f, 0.13f, 0.035f), () => OpenTask(0), new Color(0.05f, 0.40f, 0.37f), new Color(0.02f, 0.62f, 0.54f));
+            taskButtons[1] = QuestRayButton.Create(optionRoot, TaskNames[1], new Vector3(0f, -0.105f, 0.04f),
+                new Vector3(0.70f, 0.13f, 0.035f), () => OpenTask(1), new Color(0.66f, 0.36f, 0.08f), new Color(0.83f, 0.49f, 0.08f));
+            help = MakeText("Point with the right controller and pull the trigger", 0.021f, center + facing * new Vector3(0f, -0.235f, 0.022f), facing, new Color(0.10f, 0.22f, 0.22f));
         }
 
         private TextMesh MakeText(string value, float size, Vector3 position, Quaternion rotation, Color color)
         {
             GameObject go = new GameObject("Task Menu Text");
             go.transform.SetPositionAndRotation(position, rotation);
+            go.transform.localScale = new Vector3(-1f, 1f, 1f);
             TextMesh mesh = go.AddComponent<TextMesh>();
             mesh.text = value; mesh.anchor = TextAnchor.MiddleCenter; mesh.alignment = TextAlignment.Center;
-            mesh.characterSize = size; mesh.fontSize = 64; mesh.color = color;
+            mesh.characterSize = size; mesh.fontSize = 48; mesh.color = color;
             return mesh;
         }
 
