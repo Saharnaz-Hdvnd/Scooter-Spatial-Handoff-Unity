@@ -1,0 +1,54 @@
+{
+  "taskId": "front_fender_headlight",
+  "taskName": "Front mudguard and headlight",
+  "actions": [
+    {
+      "actionId": "A1_remove_fender_screws",
+      "instruction": "Remove the front mudguard screws with the 5 mm hex key.",
+      "prerequisiteActionIds": [],
+      "targetIds": ["hex_key_5mm", "front_fender_screws"],
+      "pickupTargetIds": ["hex_key_5mm"],
+      "findPrompt": "Find the 5 mm hex key and the front mudguard screws.",
+      "alignPrompt": "Seat the hex key in the first mudguard screw.",
+      "workPrompt": "Remove the screws and keep them together.",
+      "completionCriterion": "Facilitator confirms the listed screws are removed and retained.",
+      "requiresObserverConfirmation": true
+    },
+    {
+      "actionId": "A2_align_fender_bracket",
+      "instruction": "Align the mudguard bracket with the fork mounting holes.",
+      "prerequisiteActionIds": ["A1_remove_fender_screws"],
+      "targetIds": ["front_fender_bracket", "front_fork_mounts"],
+      "pickupTargetIds": [],
+      "findPrompt": "Find the mudguard bracket and the fork mounting holes.",
+      "alignPrompt": "Line up the bracket holes with the fork mounting holes.",
+      "workPrompt": "Hold the bracket in the aligned position.",
+      "completionCriterion": "Facilitator confirms the bracket holes are aligned with the fork mounts.",
+      "requiresObserverConfirmation": true
+    },
+    {
+      "actionId": "A3_tighten_fender_screws",
+      "instruction": "Tighten the mudguard screws with the 5 mm hex key.",
+      "prerequisiteActionIds": ["A2_align_fender_bracket"],
+      "targetIds": ["hex_key_5mm", "front_fender_screws", "front_fender_bracket"],
+      "pickupTargetIds": ["hex_key_5mm"],
+      "findPrompt": "Find the 5 mm hex key and the mudguard screws.",
+      "alignPrompt": "Seat the hex key in a screw while keeping the bracket aligned.",
+      "workPrompt": "Tighten the screws as directed by the manual.",
+      "completionCriterion": "Facilitator confirms the screws are installed; the manual gives no torque value.",
+      "requiresObserverConfirmation": true
+    },
+    {
+      "actionId": "A4_mount_headlight",
+      "instruction": "Mount the headlight in the reserved position between the mudguard and fork.",
+      "prerequisiteActionIds": ["A3_tighten_fender_screws"],
+      "targetIds": ["headlight", "front_fender", "front_fork"],
+      "pickupTargetIds": ["headlight"],
+      "findPrompt": "Find the headlight and its reserved position between the mudguard and fork.",
+      "alignPrompt": "Align the headlight with its reserved mounting position.",
+      "workPrompt": "Mount the headlight in that position.",
+      "completionCriterion": "Facilitator confirms the headlight is mounted in the manual's indicated position.",
+      "requiresObserverConfirmation": true
+    }
+  ]
+}

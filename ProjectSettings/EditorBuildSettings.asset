@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1045 &1
+EditorBuildSettings:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Scenes:
+  - enabled: 1
+    path: Assets/Scenes/task_selection.unity
+    guid: 2059af41d8a1640809ece6989d2f747a
+  - enabled: 1
+    path: Assets/Scenes/folding_latch_Study.unity
+    guid: 5ffe85dbd29d34c69a1e229f47b9e2fa
+  - enabled: 1
+    path: Assets/Scenes/saddle_assembly_Study.unity
+    guid: 57bd056cd7cb643ab9ba42d1788cc187
+  m_configObjects:
+    com.unity.xr.arfoundation.simulation_settings: {fileID: 11400000, guid: 347d7a342ab19422081f047e472d44a6, type: 2}
+    com.unity.xr.management.loader_settings: {fileID: 11400000, guid: 60a091a187d014a649ce2a37faf1e64c, type: 2}
+    com.unity.xr.openxr.settings4: {fileID: 11400000, guid: 3216959ce0d104b00a8da2c13485b40d, type: 2}
+  m_UseUCBPForAssetBundles: 0

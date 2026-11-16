@@ -1,0 +1,45 @@
+{
+  "taskId": "saddle_assembly",
+  "taskName": "Install the saddle",
+  "actions": [
+    {
+      "actionId": "S1_open_seat_post_clamp",
+      "instruction": "Open the seat-post clamp.",
+      "prerequisiteActionIds": [],
+      "targetIds": ["seat_post_clamp"],
+      "pickupTargetIds": [],
+      "findPrompt": "Find the seat-post clamp.",
+      "alignPrompt": "Move close enough to reach the clamp.",
+      "workPrompt": "Open the seat-post clamp.",
+      "completionCriterion": "The participant reports completion; facilitator records observed physical completion.",
+      "requiresObserverConfirmation": false,
+      "safetyNote": "Keep the seat post supported while the clamp is open."
+    },
+    {
+      "actionId": "S2_position_seat_post",
+      "instruction": "Position the seat post so the white safety line is covered.",
+      "prerequisiteActionIds": ["S1_open_seat_post_clamp"],
+      "targetIds": ["seat_post", "white_safety_line"],
+      "pickupTargetIds": [],
+      "findPrompt": "Find the seat post and its white safety line.",
+      "alignPrompt": "Align the post with the seat tube and keep the white safety line covered.",
+      "workPrompt": "Position the seat post until the white safety line is covered.",
+      "completionCriterion": "The participant reports completion; facilitator records whether the white safety line is covered.",
+      "requiresObserverConfirmation": false,
+      "safetyNote": "Keep the white safety line covered; do not raise the post above it."
+    },
+    {
+      "actionId": "S3_close_seat_post_clamp",
+      "instruction": "Close the seat-post clamp.",
+      "prerequisiteActionIds": ["S2_position_seat_post"],
+      "targetIds": ["seat_post_clamp"],
+      "pickupTargetIds": [],
+      "findPrompt": "Find the seat-post clamp again.",
+      "alignPrompt": "Position your hand at the clamp lever.",
+      "workPrompt": "Close the seat-post clamp to secure the post.",
+      "completionCriterion": "The participant reports completion; facilitator records observed physical completion.",
+      "requiresObserverConfirmation": false,
+      "safetyNote": "Check that the post remains secure after closing the clamp."
+    }
+  ]
+}

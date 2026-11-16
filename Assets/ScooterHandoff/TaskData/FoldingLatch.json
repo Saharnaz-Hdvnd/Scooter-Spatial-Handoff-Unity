@@ -1,0 +1,45 @@
+{
+  "taskId": "folding_latch",
+  "taskName": "Fold the handlebar",
+  "actions": [
+    {
+      "actionId": "F1_open_folding_latch",
+      "instruction": "Open the folding latch at the steering stem.",
+      "prerequisiteActionIds": [],
+      "targetIds": ["folding_latch"],
+      "pickupTargetIds": [],
+      "findPrompt": "Find the folding latch at the steering stem.",
+      "alignPrompt": "Move close enough to reach the latch safely.",
+      "workPrompt": "Open the folding latch.",
+      "completionCriterion": "The participant reports completion; facilitator records observed physical completion.",
+      "requiresObserverConfirmation": false,
+      "safetyNote": "Use the latch as shown. Keep the scooter stable while opening it."
+    },
+    {
+      "actionId": "F2_press_recessed_pin",
+      "instruction": "Use the rounded-tip pusher to press the recessed pin inside the handlebar.",
+      "prerequisiteActionIds": ["F1_open_folding_latch"],
+      "targetIds": ["recessed_release_pin", "rounded_tip_pusher"],
+      "pickupTargetIds": ["rounded_tip_pusher"],
+      "findPrompt": "Find the recessed pin and the rounded-tip pusher tool.",
+      "alignPrompt": "Align the rounded tip with the recessed pin.",
+      "workPrompt": "Press the recessed pin with the rounded-tip pusher. Do not press it with a finger.",
+      "completionCriterion": "The participant reports completion; facilitator records observed physical completion.",
+      "requiresObserverConfirmation": false,
+      "safetyNote": "Do not press the recessed pin by hand. Use the rounded-tip pusher."
+    },
+    {
+      "actionId": "F3_fold_handlebar",
+      "instruction": "Fold the handlebar toward the scooter deck.",
+      "prerequisiteActionIds": ["F2_press_recessed_pin"],
+      "targetIds": ["folding_handlebar"],
+      "pickupTargetIds": [],
+      "findPrompt": "Find the handlebar to fold.",
+      "alignPrompt": "Position yourself to guide the handlebar toward the deck.",
+      "workPrompt": "Fold the handlebar down toward the scooter deck.",
+      "completionCriterion": "The participant reports completion; facilitator records observed physical completion.",
+      "requiresObserverConfirmation": false,
+      "safetyNote": "Keep your hands clear of the hinge as the handlebar folds."
+    }
+  ]
+}
