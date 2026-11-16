@@ -1,8 +1,8 @@
 # Lab GPU SAM 2 vision service
 
-This service accepts current Quest camera frames and only the target(s) named by the active Unity task step. Hugging Face Transformers Grounding DINO proposes a box; Meta SAM 2 segments that box. The service returns a binary image mask for Unity to project into Quest environment depth. Frames are decoded in memory and are not written to disk or included in logs.
+This service accepts current Quest camera frames and only the targets named by the active Unity task step. Unity projects a researcher-calibrated 3D target center into the live Quest camera image; SAM 2 uses that point to segment the target. The service returns a binary 2D mask for Unity to project onto the visible physical surface using Quest camera pose and MRUK environment depth. Frames are decoded in memory and are not written to disk or included in logs.
 
-Keep this endpoint on a trusted private lab network. Do not expose it to the public internet. The service requires a bearer token.
+Keep this endpoint reachable only through private Tailscale Serve. The service validates Tailscale's trusted user identity header; it listens on loopback and must not be exposed directly to the LAN or public internet.
 
 ## Supported setup
 
@@ -23,20 +23,20 @@ Use a per-user environment; no sudo or system-wide packages are needed. Example:
 4. Set `SAM2_BUILD_CUDA=0` and install SAM 2 from `~/sam2`.
 5. Install this folder's `requirements.txt`.
 6. Download only `sam2.1_hiera_large.pt` into `~/sam2/checkpoints/` using the checkpoint link/script published by the SAM 2 project.
-7. Set `SAM2_ROOT` to `~/sam2`, `SCOOTER_SERVICE_TOKEN` to a strong random value, and `HF_HOME` to a per-user cache path.
-8. Start the app from this folder with Uvicorn on port 8768. Restrict host firewall access to the approved lab subnet.
+7. Set `SAM2_ROOT` to `~/sam2`, `SCOOTER_ALLOWED_TAILSCALE_USER` to the exact allowed Tailscale login, and `HF_HOME` to a per-user cache path.
+8. Start Uvicorn bound to `127.0.0.1:8768` through the lab's `gpu-run`/`tmux` procedure. Publish it only with private Tailscale Serve so the trusted identity header cannot be spoofed from a direct network request.
 9. Check `/health`; it must report `ready: true`, `device: cuda`, and `cuda: true`.
 
-The first start needs internet access to download Grounding DINO and its tokenizer. Once the weights are cached, model inference itself does not need model-host access to the internet. The Quest still needs a network route to the GPU host while using remote inference.
+In the default calibrated-point mode, only SAM 2 is loaded; no Grounding DINO weights are required. After SAM 2 weights are present, inference needs no model-host internet access. The Quest still needs to join the approved tailnet and have a network route to the GPU host while using remote inference.
 
 ## Unity protocol
 
-`POST /infer` receives JSON fields `frameId`, capture time, task/action/phase, JPEG dimensions and base64 bytes, and `targets` containing only target IDs and text prompts active in the current action. It returns the same `frameId` and `{targetId, score, maskWidth, maskHeight, maskBase64}` records. The mask is row-major, one byte per pixel (0 background; nonzero target). Returned masks may be downsampled while preserving the source aspect ratio.
+`POST /infer` receives JSON fields `frameId`, capture time, task/action/phase, JPEG dimensions and base64 bytes, and `targets` containing only target IDs and text labels active in the current action, plus image-projected anchor points. Each target can include `hasPoint`, `pointX`, and `pointY` normalized image coordinates from its calibrated anchor. It returns the same `frameId` and `{targetId, score, maskWidth, maskHeight, maskBase64}` records. The mask is row-major, one byte per pixel (0 background; nonzero target). Returned masks may be downsampled while preserving the source aspect ratio.
 
 Unity uses the Quest frame timestamp and camera pose, then maps each returned mask pixel through the camera ray and MRUK environment-depth raycast. Only the visible observed surface is generated; this does not reconstruct hidden/back-side geometry. SAM 2 is prompt-based, so exact scooter-part detection still requires real-camera validation and careful prompt thresholds. It is not a task-completion detector.
 
-The Unity client expects an HTTPS endpoint and the same bearer token. Do not put the server token in this repository or a public build. A trusted HTTPS route/certificate and a network path from the Quest to the GPU host must be configured before connecting the headset.
+The Unity client expects an HTTPS endpoint. Tailscale Serve terminates HTTPS and forwards trusted identity headers to the loopback service. The Quest must be signed into the allowed tailnet identity; otherwise requests are rejected.
 
 ## Data handling
 
-Every active camera frame is transmitted to the configured GPU host while the task is running. The service does not save image payloads and should not be run with request-body logging. Use the token and a firewall restricted to the lab subnet. The Unity client does not upload frames while its endpoint field is blank.
+Every active camera frame is transmitted to the configured GPU host while the task is running. The service does not save image payloads and should not be run with request-body logging. Use Tailscale's private HTTPS Serve route and identity check. The Unity client does not upload frames while its endpoint field is blank.
