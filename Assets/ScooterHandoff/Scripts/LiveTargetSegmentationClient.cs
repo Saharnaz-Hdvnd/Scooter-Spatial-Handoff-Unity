@@ -16,6 +16,8 @@ namespace ScooterHandoff
     public sealed class LiveTargetSegmentationClient : MonoBehaviour
     {
         public TaskGraphRunner runner;
+        [Tooltip("Scene registry containing researcher-calibrated SpatialTargetAnchor centers for active targets.")]
+        public ActiveTargetCueController targetCueController;
         public PassthroughCameraAccess cameraAccess;
         public EnvironmentRaycastManager environmentRaycastManager;
         public Transform worldOverlayRoot;
@@ -26,6 +28,7 @@ namespace ScooterHandoff
         [Range(0.2f, 2f)] public float inferenceIntervalSeconds = 0.5f;
         [Range(30, 90)] public int jpegQuality = 70;
         [Range(0.1f, 0.95f)] public float minimumDetectionScore = 0.35f;
+        [Range(0.01f, 0.80f)] public float maximumMaskAreaFraction = 0.35f;
         public Material surfaceMaterial;
         public Color surfaceColor = new Color(0.05f, 0.95f, 0.82f, 0.78f);
 
@@ -49,7 +52,7 @@ namespace ScooterHandoff
         private bool warnedNoEndpoint;
         private bool cameraPermissionRequested;
 
-        [Serializable] private class TargetPrompt { public string id; public string label; }
+        [Serializable] private class TargetPrompt { public string id; public string label; public bool hasPoint; public float pointX; public float pointY; }
         [Serializable] private class FrameRequest
         {
             public string frameId, capturedAtUtc, taskId, actionId, phase;
@@ -68,6 +71,7 @@ namespace ScooterHandoff
 
         private void OnEnable()
         {
+            if (targetCueController == null) targetCueController = FindObjectOfType<ActiveTargetCueController>();
             if (runner != null) runner.StateChanged += OnTaskStateChanged;
             RefreshSurfaces();
         }
@@ -169,12 +173,38 @@ namespace ScooterHandoff
             cpuFrame.Apply(false, false);
             string frameId = Guid.NewGuid().ToString("N");
             Pose cameraPose = cameraAccess.GetCameraPose();
+            if (targetCueController == null) targetCueController = FindObjectOfType<ActiveTargetCueController>();
             var prompts = new TargetPrompt[activeIds.Length];
             for (int i = 0; i < activeIds.Length; i++)
             {
                 string label;
                 if (!labels.TryGetValue(activeIds[i], out label)) label = activeIds[i].Replace('_', ' ');
-                prompts[i] = new TargetPrompt { id = activeIds[i], label = label };
+                SpatialTargetAnchor anchor = FindAnchor(activeIds[i]);
+                if (anchor == null)
+                {
+                    Status = "Calibrate the active target's 3D center before segmentation: " + activeIds[i];
+                    requestInFlight = false;
+                    yield break;
+                }
+
+                // Meta PCA projects a world position into its current camera viewport.
+                // The service uses image coordinates with the origin at the upper-left.
+                Vector3 viewport = cameraAccess.WorldToViewportPoint(anchor.WorldCenter);
+                if (viewport.z <= 0f || viewport.x < 0f || viewport.x > 1f ||
+                    viewport.y < 0f || viewport.y > 1f)
+                {
+                    Status = "Active target anchor is outside the camera view: " + activeIds[i];
+                    requestInFlight = false;
+                    yield break;
+                }
+                prompts[i] = new TargetPrompt
+                {
+                    id = activeIds[i],
+                    label = label,
+                    hasPoint = true,
+                    pointX = viewport.x,
+                    pointY = 1f - viewport.y
+                };
             }
             TaskPlan plan = runner.taskPlanAsset == null ? null : runner.taskPlanAsset.Load();
             var bodyObject = new FrameRequest
@@ -220,6 +250,7 @@ namespace ScooterHandoff
                 }
 
                 int updated = 0;
+                var acceptedTargetIds = new HashSet<string>();
                 if (response.targets != null)
                 for (int i = 0; i < response.targets.Length; i++)
                 {
@@ -231,17 +262,42 @@ namespace ScooterHandoff
                     catch (FormatException) { continue; }
                     if ((long)target.maskWidth * target.maskHeight != mask.Length) continue;
 
+                    int foregroundPixels = 0;
+                    for (int pixel = 0; pixel < mask.Length; pixel++)
+                        if (mask[pixel] != 0) foregroundPixels++;
+                    float areaFraction = (float)foregroundPixels / mask.Length;
+                    if (areaFraction <= 0f || areaFraction > maximumMaskAreaFraction) continue;
+
                     DepthProjectedMaskMesh mesh = GetOrCreateSurface(target.targetId);
                     bool projected = mesh.UpdateSurfaceFromEnvironmentRaycasts(mask, target.maskWidth,
                         target.maskHeight, cameraAccess, environmentRaycastManager, cameraPose);
                     if (!projected) continue;
                     runner.ReportTargetSeen(target.targetId);
+                    acceptedTargetIds.Add(target.targetId);
                     updated++;
                 }
-                Status = updated > 0 ? "Spatially anchored 3D target surfaces refreshed" : "Searching for the current task targets";
+
+                // Never leave a previous frame's target surface displayed after the model
+                // loses the current target or returns a mask that fails the area guard.
+                for (int i = 0; i < activeIds.Length; i++)
+                    if (!acceptedTargetIds.Contains(activeIds[i]) && surfaces.ContainsKey(activeIds[i]))
+                        surfaces[activeIds[i]].ClearSurface();
+
+                Status = updated > 0 ? "Spatially anchored 3D target surfaces refreshed" : "Searching for calibrated active targets";
                 RefreshSurfaces();
             }
             requestInFlight = false;
+        }
+
+        private SpatialTargetAnchor FindAnchor(string targetId)
+        {
+            if (targetCueController == null || targetCueController.registeredTargets == null) return null;
+            for (int i = 0; i < targetCueController.registeredTargets.Length; i++)
+            {
+                SpatialTargetAnchor candidate = targetCueController.registeredTargets[i];
+                if (candidate != null && candidate.targetId == targetId) return candidate;
+            }
+            return null;
         }
 
         private DepthProjectedMaskMesh GetOrCreateSurface(string targetId)
