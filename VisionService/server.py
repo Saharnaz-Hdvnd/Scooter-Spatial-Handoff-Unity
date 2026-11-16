@@ -9,7 +9,7 @@ from __future__ import annotations
 import base64
 import os
 from pathlib import Path
-from typing import Any
+from typing import Any, Optional
 
 import cv2
 import numpy as np
@@ -30,6 +30,8 @@ DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 BOX_THRESHOLD = float(os.environ.get("BOX_THRESHOLD", "0.30"))
 TEXT_THRESHOLD = float(os.environ.get("TEXT_THRESHOLD", "0.22"))
 MASK_MAX_SIDE = int(os.environ.get("MASK_MAX_SIDE", "384"))
+REQUIRE_SPATIAL_PROMPT = os.environ.get("REQUIRE_SPATIAL_PROMPT", "true").lower() == "true"
+MAX_MASK_AREA_FRACTION = float(os.environ.get("MAX_MASK_AREA_FRACTION", "0.35"))
 SERVICE_TOKEN = os.environ.get("SCOOTER_SERVICE_TOKEN", "")
 
 app = FastAPI(title="Scooter Handoff SAM 2", version="1.1")
@@ -42,6 +44,10 @@ load_error: str | None = None
 class TargetPrompt(BaseModel):
     id: str
     label: str
+    # Normalized image coordinates, origin at upper-left. Derived from a calibrated
+    # researcher-authored SpatialTargetAnchor; never selected by the participant.
+    pointX: Optional[float] = Field(default=None, ge=0.0, le=1.0)
+    pointY: Optional[float] = Field(default=None, ge=0.0, le=1.0)
 
 
 class InferenceRequest(BaseModel):
@@ -125,40 +131,77 @@ def infer(request: InferenceRequest, authorization: str | None = Header(default=
         results: list[dict[str, Any]] = []
 
         for target in request.targets:
-            caption = target.label.strip().lower().rstrip(".") + "."
-            inputs = grounding_processor(images=image, text=caption, return_tensors="pt")
-            inputs = {key: value.to(DEVICE) if hasattr(value, "to") else value
-                      for key, value in inputs.items()}
-            with torch.inference_mode():
-                outputs = grounding_model(**inputs)
-                detections = grounding_processor.post_process_grounded_object_detection(
-                    outputs,
-                    inputs["input_ids"],
-                    threshold=BOX_THRESHOLD,
-                    text_threshold=TEXT_THRESHOLD,
-                    target_sizes=[(height, width)],
-                )[0]
-            scores = detections["scores"]
-            if scores.numel() == 0:
+            box = None
+            base_score = 0.0
+            point_coords = None
+            point_labels = None
+            normalized_point = target.pointX is not None and target.pointY is not None
+
+            # Prefer a spatially calibrated prompt point. It is projected from the
+            # active target's Unity anchor into this camera frame, so the participant
+            # never has to point at or select the object.
+            if normalized_point:
+                px = min(width - 1, max(0, round(float(target.pointX) * (width - 1))))
+                py = min(height - 1, max(0, round(float(target.pointY) * (height - 1))))
+                point_coords = np.asarray([[px, py]], dtype=np.float32)
+                point_labels = np.asarray([1], dtype=np.int32)
+            elif REQUIRE_SPATIAL_PROMPT:
+                # Fail closed: generic text prompts alone produced over-large scooter
+                # masks in the validation photos, so do not show an ungrounded result.
                 continue
-            best_index = int(torch.argmax(scores).item())
-            box = detections["boxes"][best_index:best_index + 1].detach().float().cpu().numpy()
+            else:
+                caption = target.label.strip().lower().rstrip(".") + "."
+                inputs = grounding_processor(images=image, text=caption, return_tensors="pt")
+                inputs = {key: value.to(DEVICE) if hasattr(value, "to") else value
+                          for key, value in inputs.items()}
+                with torch.inference_mode():
+                    outputs = grounding_model(**inputs)
+                    detections = grounding_processor.post_process_grounded_object_detection(
+                        outputs,
+                        inputs["input_ids"],
+                        threshold=BOX_THRESHOLD,
+                        text_threshold=TEXT_THRESHOLD,
+                        target_sizes=[(height, width)],
+                    )[0]
+                scores = detections["scores"]
+                if scores.numel() == 0:
+                    continue
+                best_index = int(torch.argmax(scores).item())
+                box = detections["boxes"][best_index:best_index + 1].detach().float().cpu().numpy()
+                base_score = float(scores[best_index].item())
+
             with torch.inference_mode():
                 if DEVICE == "cuda":
                     with torch.autocast(device_type="cuda", dtype=torch.bfloat16):
                         masks, sam_scores, _ = sam_predictor.predict(
-                            point_coords=None, point_labels=None,
-                            box=box, multimask_output=False,
+                            point_coords=point_coords, point_labels=point_labels,
+                            box=box, multimask_output=normalized_point,
                         )
                 else:
                     masks, sam_scores, _ = sam_predictor.predict(
-                        point_coords=None, point_labels=None,
-                        box=box, multimask_output=False,
+                        point_coords=point_coords, point_labels=point_labels,
+                        box=box, multimask_output=normalized_point,
                     )
 
-            mask = np.asarray(masks[0]).squeeze().astype(np.uint8)
-            if mask.ndim != 2:
+            candidate_masks = np.asarray(masks).reshape((-1, height, width))
+            candidate_scores = np.asarray(sam_scores).reshape(-1)
+            chosen = None
+            chosen_score = -1.0
+            for index, candidate in enumerate(candidate_masks):
+                binary = candidate.astype(bool)
+                area_fraction = float(binary.mean())
+                if area_fraction <= 0.0 or area_fraction > MAX_MASK_AREA_FRACTION:
+                    continue
+                if normalized_point and not binary[py, px]:
+                    continue
+                score = float(candidate_scores[index]) if index < len(candidate_scores) else 0.0
+                if score > chosen_score:
+                    chosen = binary.astype(np.uint8)
+                    chosen_score = score
+            if chosen is None:
                 continue
+
+            mask = chosen
             out_w, out_h = width, height
             scale = min(1.0, MASK_MAX_SIDE / max(width, height))
             if scale < 1.0:
@@ -167,11 +210,11 @@ def infer(request: InferenceRequest, authorization: str | None = Header(default=
 
             results.append({
                 "targetId": target.id,
-                "score": float(scores[best_index].item()),
+                "score": chosen_score if normalized_point else base_score,
                 "maskWidth": out_w,
                 "maskHeight": out_h,
                 "maskBase64": base64.b64encode((mask * 255).tobytes(order="C")).decode("ascii"),
-                "samScore": float(np.asarray(sam_scores).reshape(-1)[0]),
+                "samScore": chosen_score,
             })
         return {"frameId": request.frameId, "targets": results}
     except HTTPException:
