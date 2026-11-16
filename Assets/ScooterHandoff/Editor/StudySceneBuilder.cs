@@ -111,21 +111,23 @@ public static class StudySceneBuilder
         backing.name = "Guidance Card Backing";
         backing.transform.SetParent(panel.transform, false);
         backing.transform.localPosition = new Vector3(0f, -0.04f, 0.035f);
-        backing.transform.localScale = new Vector3(1.35f, 0.58f, 0.035f);
+        backing.transform.localScale = new Vector3(0.92f, 0.40f, 0.025f);
         Renderer backingRenderer = backing.GetComponent<Renderer>();
-        backingRenderer.material = new Material(Shader.Find("Unlit/Color"));
-        backingRenderer.material.color = new Color(0.025f, 0.075f, 0.085f, 0.96f);
+        Shader glassShader = Shader.Find("Unlit/Transparent");
+        if (glassShader == null) glassShader = Shader.Find("Sprites/Default");
+        backingRenderer.material = new Material(glassShader);
+        backingRenderer.material.color = new Color(0.82f, 0.92f, 0.91f, 0.78f);
         Collider backingCollider = backing.GetComponent<Collider>();
         if (backingCollider != null) Object.DestroyImmediate(backingCollider);
-        TextMesh instruction = CreateText(panel.transform, "Instruction", "", 0.065f,
+        TextMesh instruction = CreateText(panel.transform, "Instruction", "", 0.040f,
             new Vector3(0f, 0.14f, 0.065f));
-        instruction.color = Color.white;
-        TextMesh status = CreateText(panel.transform, "Status", "", 0.032f,
+        instruction.color = new Color(0.04f, 0.16f, 0.17f);
+        TextMesh status = CreateText(panel.transform, "Status", "", 0.022f,
             new Vector3(0f, -0.015f, 0.065f));
-        status.color = new Color(0.48f, 1f, 0.88f);
+        status.color = new Color(0.02f, 0.48f, 0.41f);
         TextMesh controls = CreateText(panel.transform, "Quest Controls", "",
-            0.021f, new Vector3(0f, -0.19f, 0.065f));
-        controls.color = new Color(0.9f, 0.95f, 0.95f);
+            0.016f, new Vector3(0f, -0.15f, 0.055f));
+        controls.color = new Color(0.12f, 0.24f, 0.24f);
         GuidancePanelView panelView = panel.AddComponent<GuidancePanelView>();
         panelView.runner = runner;
         panelView.instructionText = instruction;
@@ -212,13 +214,14 @@ public static class StudySceneBuilder
         GameObject textObject = new GameObject(name);
         textObject.transform.SetParent(parent, false);
         textObject.transform.localPosition = localPosition;
+        textObject.transform.localScale = new Vector3(-1f, 1f, 1f);
         TextMesh text = textObject.AddComponent<TextMesh>();
         text.text = value;
         text.anchor = TextAnchor.MiddleCenter;
         text.alignment = TextAlignment.Center;
         text.characterSize = characterSize;
         text.fontSize = 48;
-        text.color = Color.white;
+        text.color = new Color(0.04f, 0.16f, 0.17f);
         return text;
     }
 
