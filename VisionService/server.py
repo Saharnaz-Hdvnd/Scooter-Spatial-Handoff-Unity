@@ -134,7 +134,7 @@ def infer(request: InferenceRequest, authorization: str | None = Header(default=
                 detections = grounding_processor.post_process_grounded_object_detection(
                     outputs,
                     inputs["input_ids"],
-                    box_threshold=BOX_THRESHOLD,
+                    threshold=BOX_THRESHOLD,
                     text_threshold=TEXT_THRESHOLD,
                     target_sizes=[(height, width)],
                 )[0]
