@@ -55,17 +55,19 @@ namespace ScooterHandoff
             if (camera == null) return;
             Vector3 forward = Vector3.ProjectOnPlane(camera.transform.forward, Vector3.up).normalized;
             if (forward.sqrMagnitude < 0.001f) forward = Vector3.forward;
-            Vector3 center = camera.transform.position + forward * 1.12f + Vector3.down * 0.72f;
+            Vector3 center = camera.transform.position + forward * 1.30f + camera.transform.right * -0.36f + Vector3.up * 0.20f;
             optionPanel = new GameObject("Participant Options Panel").transform;
             optionPanel.SetPositionAndRotation(center, Quaternion.LookRotation(-forward, Vector3.up));
             GameObject backing = GameObject.CreatePrimitive(PrimitiveType.Cube);
             backing.name = "Options Panel Backing";
             backing.transform.SetParent(optionPanel, false);
             backing.transform.localPosition = Vector3.zero;
-            backing.transform.localScale = new Vector3(0.88f, 0.48f, 0.035f);
+            backing.transform.localScale = new Vector3(0.72f, 0.40f, 0.025f);
             Renderer renderer = backing.GetComponent<Renderer>();
-            renderer.material = new Material(Shader.Find("Unlit/Color"));
-            renderer.material.color = new Color(0.025f, 0.075f, 0.085f, 0.97f);
+            Shader glassShader = Shader.Find("Unlit/Transparent");
+            if (glassShader == null) glassShader = Shader.Find("Sprites/Default");
+            renderer.material = new Material(glassShader);
+            renderer.material.color = new Color(0.82f, 0.92f, 0.91f, 0.78f);
             Collider collider = backing.GetComponent<Collider>();
             if (collider != null) Destroy(collider);
         }
@@ -78,11 +80,11 @@ namespace ScooterHandoff
                 Transform child = optionPanel.GetChild(i);
                 if (child.name.StartsWith("Option - ")) Destroy(child.gameObject);
             }
-            Color normal = new Color(0.12f, 0.28f, 0.30f);
-            Color hover = new Color(0.08f, 0.62f, 0.55f);
+            Color normal = new Color(0.05f, 0.40f, 0.37f);
+            Color hover = new Color(0.02f, 0.62f, 0.54f);
             string primary = runner.CurrentPhase == GuidancePhase.Work ? "Complete" :
                 runner.CurrentPhase == GuidancePhase.Complete ? "Choose task" : "Next";
-            AddOption(primary, new Vector3(-0.22f, 0.13f, 0.045f), () =>
+            AddOption(primary, new Vector3(-0.18f, 0.105f, 0.035f), () =>
             {
                 if (runner.CurrentPhase == GuidancePhase.Complete) UnityEngine.SceneManagement.SceneManager.LoadScene("task_selection");
                 else
@@ -92,26 +94,26 @@ namespace ScooterHandoff
                 }
             }, normal, hover);
             AddOption(runner.CurrentPhase == GuidancePhase.Recover ? "Resume" : "Back / recover",
-                new Vector3(0.22f, 0.13f, 0.045f), () =>
+                new Vector3(0.18f, 0.105f, 0.035f), () =>
                 {
                     if (runner.CurrentPhase == GuidancePhase.Recover) runner.ResumeFromRecover();
                     else runner.RequestBackOrRecover();
                 }, normal, hover);
-            AddOption(runner.IsPaused ? "Resume" : "Pause", new Vector3(-0.22f, -0.01f, 0.045f),
+            AddOption(runner.IsPaused ? "Resume" : "Pause", new Vector3(-0.18f, -0.01f, 0.035f),
                 runner.TogglePause, normal, hover);
-            AddOption("Safety notes", new Vector3(0.22f, -0.01f, 0.045f), runner.ToggleSafetyNote, normal, hover);
-            AddOption("Restart", new Vector3(-0.22f, -0.15f, 0.045f), () =>
+            AddOption("Safety notes", new Vector3(0.18f, -0.01f, 0.035f), runner.ToggleSafetyNote, normal, hover);
+            AddOption("Restart", new Vector3(-0.18f, -0.125f, 0.035f), () =>
             {
                 runner.eventLogger?.Record(StudyEventKind.TaskRestarted.ToString(),
                     runner.CurrentAction == null ? "" : runner.CurrentAction.actionId, runner.CurrentPhase.ToString(), "participant restarted task");
                 UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().name);
             }, normal, hover);
-            AddOption("Can't find tool/part", new Vector3(0.22f, -0.15f, 0.045f), runner.RequestHelp, normal, hover);
+            AddOption("Can't find tool/part", new Vector3(0.18f, -0.125f, 0.035f), runner.RequestHelp, normal, hover);
         }
 
         private void AddOption(string label, Vector3 position, System.Action action, Color normal, Color hover)
         {
-            QuestRayButton.Create(optionPanel, label, position, new Vector3(0.38f, 0.105f, 0.035f), action, normal, hover);
+            QuestRayButton.Create(optionPanel, label, position, new Vector3(0.31f, 0.085f, 0.025f), action, normal, hover);
         }
 
         private void SetInstruction(string instruction)
