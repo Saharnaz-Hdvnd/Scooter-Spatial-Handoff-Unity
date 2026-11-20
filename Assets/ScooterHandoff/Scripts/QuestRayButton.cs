@@ -33,7 +33,7 @@ namespace ScooterHandoff
             text.text = label;
             text.anchor = TextAnchor.MiddleCenter;
             text.alignment = TextAlignment.Center;
-            text.characterSize = label.Length > 15 ? 0.014f : 0.019f;
+            text.characterSize = label.Length > 15 ? 0.009f : 0.012f;
             text.fontSize = 48;
             text.color = new Color(0.98f, 1f, 1f);
             return choice;
