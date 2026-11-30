@@ -82,6 +82,13 @@ public static class StudySceneBuilder
             camera.clearFlags = CameraClearFlags.Skybox;
         }
 
+        GameObject scooterPresentation = new GameObject("Segmented Scooter Presentation");
+        ScooterSegmentationPreviewBuilder.CreateSegmentedScooter(
+            scooterPresentation.transform,
+            new Vector3(0f, 0f, 1.55f),
+            Quaternion.identity,
+            camera);
+
         GameObject table = GameObject.CreatePrimitive(PrimitiveType.Cube);
         table.name = "Desktop Pilot Table";
         table.transform.position = new Vector3(0f, 0.72f, 0f);
@@ -119,14 +126,14 @@ public static class StudySceneBuilder
         backingRenderer.material.color = new Color(0.82f, 0.92f, 0.91f, 0.78f);
         Collider backingCollider = backing.GetComponent<Collider>();
         if (backingCollider != null) Object.DestroyImmediate(backingCollider);
-        TextMesh instruction = CreateText(panel.transform, "Instruction", "", 0.040f,
-            new Vector3(0f, 0.14f, 0.065f));
+        TextMesh instruction = CreateText(panel.transform, "Instruction", "", 0.016f,
+            new Vector3(0f, -0.04f, 0.065f));
         instruction.color = new Color(0.04f, 0.16f, 0.17f);
-        TextMesh status = CreateText(panel.transform, "Status", "", 0.022f,
-            new Vector3(0f, -0.015f, 0.065f));
+        TextMesh status = CreateText(panel.transform, "Status", "", 0.014f,
+            new Vector3(0f, -0.045f, 0.065f));
         status.color = new Color(0.02f, 0.48f, 0.41f);
         TextMesh controls = CreateText(panel.transform, "Quest Controls", "",
-            0.016f, new Vector3(0f, -0.15f, 0.055f));
+            0.010f, new Vector3(0f, -0.15f, 0.055f));
         controls.color = new Color(0.12f, 0.24f, 0.24f);
         GuidancePanelView panelView = panel.AddComponent<GuidancePanelView>();
         panelView.runner = runner;
@@ -214,13 +221,16 @@ public static class StudySceneBuilder
         GameObject textObject = new GameObject(name);
         textObject.transform.SetParent(parent, false);
         textObject.transform.localPosition = localPosition;
-        textObject.transform.localScale = new Vector3(-1f, 1f, 1f);
+        textObject.transform.localScale = Vector3.one;
         TextMesh text = textObject.AddComponent<TextMesh>();
         text.text = value;
         text.anchor = TextAnchor.MiddleCenter;
         text.alignment = TextAlignment.Center;
         text.characterSize = characterSize;
         text.fontSize = 48;
+        // Panels and camera-facing target labels turn toward the viewer; flip the
+        // local X axis so the glyphs remain readable instead of mirrored.
+        textObject.transform.localScale = new Vector3(-1f, 1f, 1f);
         text.color = new Color(0.04f, 0.16f, 0.17f);
         return text;
     }

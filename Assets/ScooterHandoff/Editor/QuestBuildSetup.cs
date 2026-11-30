@@ -16,6 +16,7 @@ using UnityEngine.XR.OpenXR.Features;
 using UnityEngine.XR.OpenXR.Features.Interactions;
 using UnityEngine.XR.OpenXR.Features.Meta;
 using UnityEngine.XR.OpenXR.Features.MetaQuestSupport;
+using UnityEngine.XR.Hands.OpenXR;
 using Unity.XR.CoreUtils;
 using UnityEngine.XR.ARFoundation;
 using UnityEngine.SceneManagement;
@@ -24,6 +25,7 @@ using Meta.XR;
 public static class QuestBuildSetup
 {
     private const string OutputPath = "Builds/Quest/ScooterHandoffStudy.apk";
+    private const string ConditionSelectionScene = "Assets/Scenes/condition_selection.unity";
     private const string TaskSelectionScene = "Assets/Scenes/task_selection.unity";
     private static readonly string[] StudyScenes =
     {
@@ -34,13 +36,23 @@ public static class QuestBuildSetup
     [MenuItem("Scooter Handoff/Quest/Configure, Build and Deploy")]
     public static void ConfigureBuildAndDeploy()
     {
+        ConditionSelectionSceneBuilder.CreateConditionSelectionScene();
         TaskSelectionSceneBuilder.CreateTaskSelectionScene();
         StudySceneBuilder.BuildCoreStudyScenes();
         ConfigureProject();
         ConfigureScenes();
-        ConfigureTaskSelectionScene();
+        ConfigureEntryScene(ConditionSelectionScene);
+        ConfigureEntryScene(TaskSelectionScene);
+        EditorBuildSettings.scenes = new[]
+        {
+            new EditorBuildSettingsScene(ConditionSelectionScene, true),
+            new EditorBuildSettingsScene(TaskSelectionScene, true),
+            new EditorBuildSettingsScene(StudyScenes[0], true),
+            new EditorBuildSettingsScene(StudyScenes[1], true)
+        };
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
+        System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(OutputPath));
 
         if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.Android &&
             !EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Android, BuildTarget.Android))
@@ -48,7 +60,7 @@ public static class QuestBuildSetup
 
         var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
         {
-            scenes = new[] { TaskSelectionScene }.Concat(StudyScenes).ToArray(),
+            scenes = new[] { ConditionSelectionScene, TaskSelectionScene }.Concat(StudyScenes).ToArray(),
             locationPathName = OutputPath,
             target = BuildTarget.Android,
             options = BuildOptions.None
@@ -62,12 +74,13 @@ public static class QuestBuildSetup
 
     private static void ConfigureProject()
     {
-        // Passthrough Camera Access is required for live Quest RGB frames. PCA also
-        // requires passthrough support in Meta's project manifest configuration.
+        // The app uses compositor passthrough only; it does not read RGB camera frames.
         var metaProjectConfig = OVRProjectConfig.CachedProjectConfig;
         if (metaProjectConfig == null)
             throw new System.Exception("Meta Quest project configuration is unavailable.");
-        metaProjectConfig.isPassthroughCameraAccessEnabled = true;
+        metaProjectConfig.isPassthroughCameraAccessEnabled = false;
+        metaProjectConfig.insightPassthroughEnabled = true;
+        metaProjectConfig.handTrackingSupport = OVRProjectConfig.HandTrackingSupport.ControllersAndHands;
         if (metaProjectConfig.insightPassthroughSupport == OVRProjectConfig.FeatureSupport.None)
             metaProjectConfig.insightPassthroughSupport = OVRProjectConfig.FeatureSupport.Supported;
         EditorUtility.SetDirty(metaProjectConfig);
@@ -115,8 +128,8 @@ public static class QuestBuildSetup
         EnableFeature<MetaQuestFeature>(openXr);
         EnableFeature<OculusTouchControllerProfile>(openXr);
         EnableFeature<HandInteractionProfile>(openXr);
-        EnableFeature<ARCameraFeature>(openXr);
-        openXr.GetFeature<ARCameraFeature>().passthroughPreSplashScreen = false;
+        EnableFeature<HandTracking>(openXr);
+        EnableFeature<MetaHandTrackingAim>(openXr);
         EnableFeature<ARSessionFeature>(openXr);
         openXr.renderMode = OpenXRSettings.RenderMode.SinglePassInstanced;
         EditorUtility.SetDirty(openXr);
@@ -135,12 +148,12 @@ public static class QuestBuildSetup
     }
 
 
-    private static void ConfigureTaskSelectionScene()
+    private static void ConfigureEntryScene(string scenePath)
     {
-        var scene = EditorSceneManager.OpenScene(TaskSelectionScene, OpenSceneMode.Single);
+        var scene = EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
         var camera = scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<Camera>(true))
             .FirstOrDefault(cam => cam.CompareTag("MainCamera"));
-        if (camera == null) throw new System.Exception("Task selection scene has no Main Camera.");
+        if (camera == null) throw new System.Exception("Entry scene has no Main Camera: " + scenePath);
         camera.clearFlags = CameraClearFlags.SolidColor;
         camera.backgroundColor = new Color(0f, 0f, 0f, 0f);
         Transform rig = camera.transform.parent;
@@ -149,7 +162,7 @@ public static class QuestBuildSetup
             rig = new GameObject("XR Origin").transform;
             rig.position = Vector3.zero;
             camera.transform.SetParent(rig, false);
-            camera.transform.localPosition = new Vector3(0f, 1.6f, 0f);
+            camera.transform.localPosition = Vector3.zero;
             camera.transform.localRotation = Quaternion.identity;
             var origin = rig.gameObject.AddComponent<XROrigin>();
             origin.Camera = camera;
@@ -162,16 +175,36 @@ public static class QuestBuildSetup
         pose.updateType = TrackedPoseDriver.UpdateType.UpdateAndBeforeRender;
         pose.positionInput = new InputActionProperty(new InputAction("HMD Position", InputActionType.Value, "<XRHMD>/centerEyePosition", expectedControlType: "Vector3"));
         pose.rotationInput = new InputActionProperty(new InputAction("HMD Rotation", InputActionType.Value, "<XRHMD>/centerEyeRotation", expectedControlType: "Quaternion"));
-        if (camera.GetComponent<ARCameraManager>() == null) camera.gameObject.AddComponent<ARCameraManager>();
-        if (camera.GetComponent<ARCameraBackground>() == null) camera.gameObject.AddComponent<ARCameraBackground>();
+        camera.transform.localPosition = Vector3.zero;
         if (scene.GetRootGameObjects().All(go => go.GetComponent<ARSession>() == null)) new GameObject("AR Session").AddComponent<ARSession>();
+        EnsurePassthrough(scene);
         var rayObject = scene.GetRootGameObjects().FirstOrDefault(go => go.GetComponent<QuestRayInteractor>() != null);
         if (rayObject == null) rayObject = new GameObject("Quest Ray Interactor");
         var rayInteractor = rayObject.GetComponent<QuestRayInteractor>();
         if (rayInteractor == null) rayInteractor = rayObject.AddComponent<QuestRayInteractor>();
         rayInteractor.xrOrigin = camera.transform.parent;
+        var rayInteractors = scene.GetRootGameObjects()
+            .SelectMany(root => root.GetComponentsInChildren<QuestRayInteractor>(true)).ToArray();
+        foreach (var duplicate in rayInteractors)
+            if (duplicate != null && duplicate != rayInteractor) UnityEngine.Object.DestroyImmediate(duplicate);
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene);
+    }
+
+    private static void EnsurePassthrough(Scene scene)
+    {
+        OVRManager manager = scene.GetRootGameObjects()
+            .SelectMany(root => root.GetComponentsInChildren<OVRManager>(true)).FirstOrDefault();
+        if (manager == null) manager = new GameObject("OVR Manager").AddComponent<OVRManager>();
+        manager.isInsightPassthroughEnabled = true;
+
+        OVRPassthroughLayer layer = scene.GetRootGameObjects()
+            .SelectMany(root => root.GetComponentsInChildren<OVRPassthroughLayer>(true)).FirstOrDefault();
+        if (layer == null) layer = new GameObject("OVR Passthrough Underlay").AddComponent<OVRPassthroughLayer>();
+        layer.hidden = false;
+        layer.enabled = true;
+        EditorUtility.SetDirty(manager);
+        EditorUtility.SetDirty(layer);
     }
 
     private static void ConfigureScenes()
@@ -198,7 +231,7 @@ public static class QuestBuildSetup
             {
                 Vector3 originalWorldPosition = camera.transform.position;
                 rig = new GameObject("XR Origin").transform;
-                rig.position = new Vector3(0f, 0f, originalWorldPosition.z);
+                rig.position = Vector3.zero;
                 camera.transform.SetParent(rig, true);
                 camera.transform.localPosition = Vector3.zero;
                 camera.transform.localRotation = Quaternion.identity;
@@ -224,24 +257,26 @@ public static class QuestBuildSetup
             pose.rotationInput = new InputActionProperty(new InputAction("HMD Rotation", InputActionType.Value,
                 "<XRHMD>/centerEyeRotation", expectedControlType: "Quaternion"));
 
-            if (camera.GetComponent<ARCameraManager>() == null) camera.gameObject.AddComponent<ARCameraManager>();
-            if (camera.GetComponent<ARCameraBackground>() == null) camera.gameObject.AddComponent<ARCameraBackground>();
             if (scene.GetRootGameObjects().All(go => go.GetComponent<ARSession>() == null))
                 new GameObject("AR Session").AddComponent<ARSession>();
+            EnsurePassthrough(scene);
 
             ConfigureOfflineGuidance(scene, managerObject, runner);
 
             var questInput = managerObject.GetComponent<QuestControllerStudyInput>();
-            if (questInput == null) questInput = managerObject.AddComponent<QuestControllerStudyInput>();
-            questInput.runner = runner;
+            if (questInput != null) UnityEngine.Object.DestroyImmediate(questInput);
+            var rayInteractors = scene.GetRootGameObjects()
+                .SelectMany(root => root.GetComponentsInChildren<QuestRayInteractor>(true)).ToArray();
             var rayInteractor = managerObject.GetComponent<QuestRayInteractor>();
             if (rayInteractor == null) rayInteractor = managerObject.AddComponent<QuestRayInteractor>();
+            foreach (var duplicate in rayInteractors)
+                if (duplicate != null && duplicate != rayInteractor) UnityEngine.Object.DestroyImmediate(duplicate);
             rayInteractor.xrOrigin = rig;
 
             var panelView = scene.GetRootGameObjects()
                 .SelectMany(root => root.GetComponentsInChildren<GuidancePanelView>(true)).FirstOrDefault();
             if (panelView != null && panelView.controlsText != null)
-                panelView.controlsText.text = "Point with right controller; pull trigger to choose.\nA/B/X/Y and stick clicks are also available.\nPart recognition and alignment are manual.";
+                panelView.controlsText.text = "Point with the right controller and pull the trigger to select.\nPinch with your right hand to select an option.\nPart recognition and alignment are manual.";
 
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
@@ -265,6 +300,11 @@ public static class QuestBuildSetup
         foreach (var cueController in scene.GetRootGameObjects()
             .SelectMany(root => root.GetComponentsInChildren<ActiveTargetCueController>(true)))
             cueController.enabled = false;
+        // Offline guidance uses no target outlines or visible pointer beams. Options
+        // remain selectable by hidden pointer hit-testing with trigger/pinch input.
+        foreach (var line in scene.GetRootGameObjects()
+            .SelectMany(root => root.GetComponentsInChildren<LineRenderer>(true)))
+            line.enabled = false;
         foreach (var target in scene.GetRootGameObjects()
             .SelectMany(root => root.GetComponentsInChildren<SpatialTargetAnchor>(true)))
         {

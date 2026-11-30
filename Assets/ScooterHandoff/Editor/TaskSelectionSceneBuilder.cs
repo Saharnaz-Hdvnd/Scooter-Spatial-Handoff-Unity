@@ -28,10 +28,10 @@ public static class TaskSelectionSceneBuilder
         {
             camera.name = "Main Camera";
             camera.tag = "MainCamera";
-            camera.transform.position = new Vector3(0f, 1.6f, 0f);
+            camera.transform.position = Vector3.zero;
             camera.transform.rotation = Quaternion.identity;
             camera.clearFlags = CameraClearFlags.SolidColor;
-            camera.backgroundColor = new Color(0.02f, 0.035f, 0.045f);
+            camera.backgroundColor = new Color(0f, 0f, 0f, 0f);
         }
         new GameObject("Quest Task Selection").AddComponent<TaskSelectionMenu>();
         EditorSceneManager.SaveScene(scene, ScenePath);

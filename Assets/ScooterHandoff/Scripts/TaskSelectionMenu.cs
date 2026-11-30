@@ -1,35 +1,19 @@
+using System.Collections;
 using UnityEngine;
-using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
+using UnityEngine.InputSystem;
 
 namespace ScooterHandoff
 {
     /// <summary>Quest entry screen: choose one task before its task graph and targets are loaded.
-    /// Left X toggles the choice, right A opens it. Keyboard 1/2/Return supports Editor preview.
+    /// Point at a task card and pull the right trigger. Keyboard 1/2/Return supports Editor preview.
     /// </summary>
     public sealed class TaskSelectionMenu : MonoBehaviour
     {
         private static readonly string[] SceneNames = { "folding_latch_Study", "saddle_assembly_Study" };
         private static readonly string[] TaskNames = { "Fold the handlebar", "Install the saddle" };
-        private InputAction toggle;
-        private InputAction choose;
-        private TextMesh title;
-        private TextMesh options;
-        private TextMesh help;
         private QuestRayButton[] taskButtons = new QuestRayButton[2];
         private int selected;
-
-        private void OnEnable()
-        {
-            toggle = new InputAction("Select task", InputActionType.Button, "<XRController>{LeftHand}/primaryButton");
-            choose = new InputAction("Open task", InputActionType.Button, "<XRController>{RightHand}/primaryButton");
-            toggle.Enable(); choose.Enable();
-        }
-
-        private void OnDisable()
-        {
-            toggle?.Dispose(); choose?.Dispose();
-        }
 
         private void Start()
         {
@@ -39,9 +23,6 @@ namespace ScooterHandoff
 
         private void Update()
         {
-            if ((toggle != null && toggle.WasPressedThisFrame()) || KeyPressed(Key.Tab))
-            { selected = 1 - selected; Refresh(); }
-            if (choose != null && choose.WasPressedThisFrame()) OpenSelected();
             if (KeyPressed(Key.Digit1)) { selected = 0; Refresh(); }
             if (KeyPressed(Key.Digit2)) { selected = 1; Refresh(); }
             if (KeyPressed(Key.Enter) || KeyPressed(Key.NumpadEnter)) OpenSelected();
@@ -53,7 +34,11 @@ namespace ScooterHandoff
             Vector3 forward = camera != null ? Vector3.ProjectOnPlane(camera.transform.forward, Vector3.up).normalized : Vector3.forward;
             if (forward.sqrMagnitude < 0.01f) forward = Vector3.forward;
             Quaternion facing = Quaternion.LookRotation(-forward, Vector3.up);
-            Vector3 center = camera != null ? camera.transform.position + forward * 1.75f : new Vector3(0f, 1.55f, 1.75f);
+            // Keep the task cards within comfortable hand reach. The previous 1.75 m
+            // placement made direct pinch selection physically impossible for many users.
+            Vector3 eyePosition = camera != null ? camera.transform.position : new Vector3(0f, 1.6f, 0f);
+            if (eyePosition.y < 0.8f || eyePosition.y > 2.5f) eyePosition.y = 1.6f;
+            Vector3 center = eyePosition + forward * 0.85f;
 
             GameObject panel = GameObject.CreatePrimitive(PrimitiveType.Cube);
             panel.name = "Task Selection Panel";
@@ -63,39 +48,37 @@ namespace ScooterHandoff
             Shader glassShader = Shader.Find("Unlit/Transparent");
             if (glassShader == null) glassShader = Shader.Find("Sprites/Default");
             panelRenderer.material = new Material(glassShader);
-            panelRenderer.material.color = new Color(0.82f, 0.92f, 0.91f, 0.78f);
+            // Preserve passthrough hand visibility when the hand overlaps the panel.
+            panelRenderer.material.color = new Color(0.82f, 0.92f, 0.91f, 0.34f);
             Collider panelCollider = panel.GetComponent<Collider>();
             if (panelCollider != null) Destroy(panelCollider);
 
-            title = MakeText("Choose a task", 0.052f, center + facing * new Vector3(0f, 0.20f, 0.022f), facing, new Color(0.03f, 0.20f, 0.19f));
-            options = MakeText("", 0.055f, center + facing * new Vector3(0f, 0.02f, 0.035f), facing, Color.white);
             Transform optionRoot = new GameObject("Task Selection Options").transform;
             optionRoot.SetPositionAndRotation(center, facing);
+            CreateHeading(optionRoot);
             taskButtons[0] = QuestRayButton.Create(optionRoot, TaskNames[0], new Vector3(0f, 0.055f, 0.04f),
                 new Vector3(0.70f, 0.13f, 0.035f), () => OpenTask(0), new Color(0.05f, 0.40f, 0.37f), new Color(0.02f, 0.62f, 0.54f));
             taskButtons[1] = QuestRayButton.Create(optionRoot, TaskNames[1], new Vector3(0f, -0.105f, 0.04f),
                 new Vector3(0.70f, 0.13f, 0.035f), () => OpenTask(1), new Color(0.66f, 0.36f, 0.08f), new Color(0.83f, 0.49f, 0.08f));
-            help = MakeText("Point with the right controller and pull the trigger", 0.021f, center + facing * new Vector3(0f, -0.235f, 0.022f), facing, new Color(0.10f, 0.22f, 0.22f));
         }
 
-        private TextMesh MakeText(string value, float size, Vector3 position, Quaternion rotation, Color color)
+        private static void CreateHeading(Transform parent)
         {
-            GameObject go = new GameObject("Task Menu Text");
-            go.transform.SetPositionAndRotation(position, rotation);
-            go.transform.localScale = new Vector3(-1f, 1f, 1f);
-            TextMesh mesh = go.AddComponent<TextMesh>();
-            mesh.text = value; mesh.anchor = TextAnchor.MiddleCenter; mesh.alignment = TextAlignment.Center;
-            mesh.characterSize = size; mesh.fontSize = 48; mesh.color = color;
-            return mesh;
+            GameObject headingObject = new GameObject("Task Heading");
+            headingObject.transform.SetParent(parent, false);
+            headingObject.transform.localPosition = new Vector3(0f, 0.23f, 0.045f);
+            headingObject.transform.localScale = new Vector3(-1f, 1f, 1f);
+            TextMesh heading = headingObject.AddComponent<TextMesh>();
+            heading.text = "Choose a task";
+            heading.anchor = TextAnchor.MiddleCenter;
+            heading.alignment = TextAlignment.Center;
+            heading.characterSize = 0.018f;
+            heading.fontSize = 48;
+            heading.color = new Color(0.04f, 0.16f, 0.17f);
         }
 
         private void Refresh()
         {
-            if (options == null) return;
-            string first = (selected == 0 ? ">  " : "   ") + TaskNames[0];
-            string second = (selected == 1 ? ">  " : "   ") + TaskNames[1];
-            options.text = "";
-            options.gameObject.SetActive(false);
             if (taskButtons[0] != null) taskButtons[0].SetHighlighted(selected == 0);
             if (taskButtons[1] != null) taskButtons[1].SetHighlighted(selected == 1);
         }
@@ -109,8 +92,28 @@ namespace ScooterHandoff
 
         private void OpenTask(int index)
         {
+            if (index < 0 || index >= SceneNames.Length) return;
             selected = index;
-            SceneManager.LoadScene(SceneNames[selected]);
+            string scenePath = "Assets/Scenes/" + SceneNames[selected] + ".unity";
+            int buildIndex = SceneUtility.GetBuildIndexByScenePath(scenePath);
+            if (buildIndex < 0 || !Application.CanStreamedLevelBeLoaded(buildIndex))
+            {
+                Debug.LogError("Task scene is not included in the Quest build: " + scenePath);
+                return;
+            }
+            Debug.Log("Loading Quest task scene " + scenePath + " (build index " + buildIndex + ").");
+            StartCoroutine(LoadTaskScene(buildIndex));
+        }
+
+        private IEnumerator LoadTaskScene(int buildIndex)
+        {
+            AsyncOperation load = SceneManager.LoadSceneAsync(buildIndex, LoadSceneMode.Single);
+            if (load == null)
+            {
+                Debug.LogError("Unity did not create a load operation for task build index " + buildIndex + ".");
+                yield break;
+            }
+            while (!load.isDone) yield return null;
         }
     }
 }

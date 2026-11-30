@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Oculus.VR.Editor::OVRProjectConfig
   targetDeviceTypes: 0200000003000000040000000500000006000000
   allowOptional3DofHeadTracking: 0
-  handTrackingSupport: 0
+  handTrackingSupport: 1
   handTrackingFrequency: 0
   anchorSupport: 0
   sharedAnchorSupport: 0
@@ -41,10 +41,10 @@ MonoBehaviour:
   requiresSystemKeyboard: 0
   experimentalFeaturesEnabled: 0
   useForwardHeadPose: 1
-  insightPassthroughEnabled: 0
-  _insightPassthroughSupport: 0
+  insightPassthroughEnabled: 1
+  _insightPassthroughSupport: 1
   isPassthroughCameraAccessEnabled: 0
   _processorFavor: 0
   systemSplashScreen: {fileID: 0}
   systemSplashScreenType: 0
-  _systemLoadingScreenBackground: 0
+  _systemLoadingScreenBackground: 1

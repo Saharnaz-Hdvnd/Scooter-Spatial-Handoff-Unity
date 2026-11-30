@@ -6,6 +6,9 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/Scenes/condition_selection.unity
+    guid: 035253da26c974cc29522c76b88b65a4
+  - enabled: 1
     path: Assets/Scenes/task_selection.unity
     guid: 2059af41d8a1640809ece6989d2f747a
   - enabled: 1

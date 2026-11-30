@@ -1,0 +1,51 @@
+# Materials for the scooter segmentation preview.
+newmtl ScooterBase
+Kd 0.82 0.84 0.87
+Ka 0.25 0.25 0.25
+Ks 0.06 0.06 0.06
+Ns 12
+d 1
+illum 2
+map_Kd tex_u1_v1_diffuse.jpg
+map_Bump tex_u1_v1_normal.jpg
+
+newmtl Handlebar
+Kd 0.92 0.2 0.25
+Ka 0.25 0.25 0.25
+Ks 0.06 0.06 0.06
+Ns 12
+d 1
+illum 2
+
+newmtl FoldingLatch
+Kd 0.12 0.46 0.92
+Ka 0.25 0.25 0.25
+Ks 0.06 0.06 0.06
+Ns 12
+d 1
+illum 2
+
+newmtl LatchPin
+Kd 1.0 0.66 0.12
+Ka 0.25 0.25 0.25
+Ks 0.06 0.06 0.06
+Ns 12
+d 1
+illum 2
+
+newmtl Saddle
+Kd 0.1 0.72 0.4
+Ka 0.25 0.25 0.25
+Ks 0.06 0.06 0.06
+Ns 12
+d 1
+illum 2
+
+newmtl SeatpostClamp
+Kd 0.58 0.34 0.88
+Ka 0.25 0.25 0.25
+Ks 0.06 0.06 0.06
+Ns 12
+d 1
+illum 2
+

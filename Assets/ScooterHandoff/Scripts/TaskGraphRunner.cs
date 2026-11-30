@@ -72,6 +72,7 @@ namespace ScooterHandoff
         {
             if (initialized) return;
             initialized = true;
+            condition = StudySessionState.SelectedCondition;
             if (taskPlanAsset == null)
             {
                 Debug.LogError("TaskGraphRunner: assign TaskPlanAsset.", this);
@@ -210,16 +211,47 @@ namespace ScooterHandoff
             AdvancePhaseOrAction();
         }
 
-        public void RequestBackOrRecover()
+        // Back moves to the preceding instruction phase/action. Pause remains a separate control.
+        public void RequestBack()
         {
-            if (phase == GuidancePhase.Complete || phase == GuidancePhase.Recover) return;
-            phaseBeforeRecover = phase;
-            phase = GuidancePhase.Recover;
+            if (paused || phase == GuidancePhase.Complete) return;
+            if (phase == GuidancePhase.Recover)
+            {
+                ResumeFromRecover();
+                return;
+            }
+
+            GuidancePhase previousPhase = phase;
+            if (phase == GuidancePhase.Work)
+                phase = GuidancePhase.Align;
+            else if (phase == GuidancePhase.Align)
+                phase = GuidancePhase.Find;
+            else if (phase == GuidancePhase.Find && currentActionIndex > 0)
+            {
+                TaskAction previousAction = plan.actions[currentActionIndex - 1];
+                if (previousAction == null) return;
+                completedActions.Remove(previousAction.actionId);
+                currentActionIndex--;
+                phase = GuidancePhase.Work;
+                seenTargets.Clear();
+                pickupCandidates.Clear();
+            }
+            else
+            {
+                Log(StudyEventKind.UserBack, "already at the first task phase");
+                return;
+            }
+
             phaseReady = false;
-            Log(StudyEventKind.UserBack, "entered recover");
-            Log(StudyEventKind.PhaseChanged, phaseBeforeRecover + "->Recover;trigger=user");
+            safetyNoteVisible = false;
+            helpRequested = false;
+            Log(StudyEventKind.UserBack, "returned to previous instruction");
+            Log(StudyEventKind.PhaseChanged, previousPhase + "->" + phase + ";trigger=user-back");
             NotifyState();
         }
+
+        // Kept as a compatibility entry point for older input bindings.
+        public void RequestBackOrRecover() { RequestBack(); }
 
         public void ResumeFromRecover()
         {
