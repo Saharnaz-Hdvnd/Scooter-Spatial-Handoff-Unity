@@ -83,11 +83,12 @@ public static class StudySceneBuilder
         }
 
         GameObject scooterPresentation = new GameObject("Segmented Scooter Presentation");
-        ScooterSegmentationPreviewBuilder.CreateSegmentedScooter(
+        GameObject scooter = ScooterSegmentationPreviewBuilder.CreateSegmentedScooter(
             scooterPresentation.transform,
             new Vector3(0f, 0f, 1.55f),
             Quaternion.identity,
             camera);
+        scooterPresentation.AddComponent<QuestDraggablePlacement>().scooterModel = scooter != null ? scooter.transform : null;
 
         GameObject table = GameObject.CreatePrimitive(PrimitiveType.Cube);
         table.name = "Desktop Pilot Table";
@@ -129,11 +130,11 @@ public static class StudySceneBuilder
         TextMesh instruction = CreateText(panel.transform, "Instruction", "", 0.016f,
             new Vector3(0f, -0.04f, 0.065f));
         instruction.color = new Color(0.04f, 0.16f, 0.17f);
-        TextMesh status = CreateText(panel.transform, "Status", "", 0.014f,
-            new Vector3(0f, -0.045f, 0.065f));
+        TextMesh status = CreateText(panel.transform, "Status", "", 0.008f,
+            new Vector3(0f, -0.165f, 0.065f));
         status.color = new Color(0.02f, 0.48f, 0.41f);
         TextMesh controls = CreateText(panel.transform, "Quest Controls", "",
-            0.010f, new Vector3(0f, -0.15f, 0.055f));
+            0.010f, new Vector3(0f, -0.19f, 0.055f));
         controls.color = new Color(0.12f, 0.24f, 0.24f);
         GuidancePanelView panelView = panel.AddComponent<GuidancePanelView>();
         panelView.runner = runner;
@@ -141,6 +142,7 @@ public static class StudySceneBuilder
         panelView.statusText = status;
         panelView.controlsText = controls;
         panel.AddComponent<WorldAnchoredInstructionPanel>();
+        panel.AddComponent<QuestDraggablePlacement>();
 
         string[] targetIds = plan.actions
             .Where(a => a != null && a.targetIds != null)

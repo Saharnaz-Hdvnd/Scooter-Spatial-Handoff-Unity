@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.saharnaz.scooterhandoffstudy">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.saharnaz.scooterhandoffcomputercontrol">
   <uses-permission android:name="horizonos.permission.HEADSET_CAMERA" />
   <uses-permission android:name="android.permission.INTERNET" />
   <application android:usesCleartextTraffic="false">

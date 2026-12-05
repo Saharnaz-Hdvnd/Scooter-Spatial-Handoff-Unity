@@ -9,6 +9,7 @@ namespace ScooterHandoff
         public TextMesh instructionText;
         public TextMesh statusText;
         public TextMesh controlsText;
+        public QrMarkerStepProgress qrMarkerProgress;
         private Transform optionPanel;
 
         private void OnEnable()
@@ -25,8 +26,18 @@ namespace ScooterHandoff
             Camera camera = Camera.main;
             if (camera == null) yield break;
             yield return WorldAnchoredInstructionPanel.WaitForInitialHeadsetPose(camera);
-            BuildOptionPanel(camera);
+            if (StudySessionState.SelectedCondition != StudyCondition.ComputerControlled)
+                BuildOptionPanel(camera);
             Refresh();
+        }
+
+        private void Update()
+        {
+            if (statusText == null || qrMarkerProgress == null) return;
+            string status = qrMarkerProgress.StatusMessage;
+            if (statusText.text != status) statusText.text = status;
+            bool showStatus = StudySessionState.SelectedCondition == StudyCondition.ComputerControlled;
+            if (statusText.gameObject.activeSelf != showStatus) statusText.gameObject.SetActive(showStatus);
         }
 
         private void OnDisable()
@@ -48,10 +59,17 @@ namespace ScooterHandoff
                 Debug.LogError("GuidancePanelView has no current instruction. Check the task-plan asset and scene wiring.", this);
             }
             SetInstruction(instruction);
-            // The instruction card should show only the current task note. The status
-            // footer and generic button instructions previously crowded the note card.
-            if (statusText != null) statusText.gameObject.SetActive(false);
-            if (controlsText != null) controlsText.gameObject.SetActive(false);
+            if (statusText != null)
+            {
+                bool computerControlled = StudySessionState.SelectedCondition == StudyCondition.ComputerControlled;
+                statusText.gameObject.SetActive(computerControlled);
+                if (computerControlled && qrMarkerProgress != null) statusText.text = qrMarkerProgress.StatusMessage;
+            }
+            if (controlsText != null)
+            {
+                controlsText.text = "";
+                controlsText.gameObject.SetActive(false);
+            }
             RefreshOptionPanel();
         }
 
@@ -74,12 +92,15 @@ namespace ScooterHandoff
             renderer.material = new Material(glassShader);
             // Let the passthrough controller/hand remain visible through the panel.
             renderer.material.color = new Color(0.82f, 0.92f, 0.91f, 0.22f);
-            Collider collider = backing.GetComponent<Collider>();
-            if (collider != null) Destroy(collider);
+            Destroy(backing.GetComponent<Collider>());
+            var grabSurface = optionPanel.gameObject.AddComponent<BoxCollider>();
+            grabSurface.size = backing.transform.localScale;
+            optionPanel.gameObject.AddComponent<QuestDraggablePlacement>();
         }
 
         private void RefreshOptionPanel()
         {
+            if (StudySessionState.SelectedCondition == StudyCondition.ComputerControlled) return;
             if (optionPanel == null || runner == null) return;
             for (int i = optionPanel.childCount - 1; i >= 0; i--)
             {
@@ -88,7 +109,7 @@ namespace ScooterHandoff
             }
             Color normal = new Color(0.05f, 0.40f, 0.37f);
             Color hover = new Color(0.02f, 0.62f, 0.54f);
-            string primary = runner.CurrentPhase == GuidancePhase.Work ? "Complete" :
+            string primary = runner.IsFinalInstruction ? "Complete" :
                 runner.CurrentPhase == GuidancePhase.Complete ? "Choose task" : "Next";
             AddOption(primary, new Vector3(-0.19f, 0.15f, 0.035f), () =>
             {

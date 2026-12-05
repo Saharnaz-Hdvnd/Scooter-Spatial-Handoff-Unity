@@ -19,9 +19,15 @@ namespace ScooterHandoff
         private InputAction trigger;
         private InputAction controllerTracked;
         private QuestRayButton hovered;
+        private QuestDraggablePlacement dragging;
+        private float dragDistance;
+        private Vector3 dragOffset;
+        private Quaternion trackedRotation, initialControllerRotation, initialObjectRotation;
         private readonly List<XRHandSubsystem> handSubsystems = new List<XRHandSubsystem>();
         private XRHandSubsystem handSubsystem;
         private bool previousPinch;
+        private bool taskSelectionArmed;
+        private float neutralDuration;
         private bool previousControllerTrigger;
         private UnityEngine.XR.InputDevice rightController;
 
@@ -77,9 +83,25 @@ namespace ScooterHandoff
         private void Update()
         {
             bool controllerSelect;
+            bool controllerSelectHeld;
             Vector3 controllerOrigin, controllerDirection;
-            bool controllerTracked = TryGetControllerRay(out controllerOrigin, out controllerDirection, out controllerSelect);
+            bool controllerTracked = TryGetControllerRay(out controllerOrigin, out controllerDirection,
+                out controllerSelect, out controllerSelectHeld);
             QuestRayButton controllerTarget = controllerTracked ? RaycastTarget(controllerOrigin, controllerDirection) : null;
+
+            if (controllerTracked && controllerSelectHeld)
+            {
+                if (dragging == null && controllerSelect && controllerTarget == null)
+                {
+                    QuestDraggablePlacement candidate = RaycastPlacement(controllerOrigin, controllerDirection);
+                    if (candidate != null) BeginDrag(candidate, controllerOrigin, controllerDirection);
+                }
+                if (dragging != null) UpdateDrag(controllerOrigin, controllerDirection);
+            }
+            else if (dragging != null)
+            {
+                dragging = null;
+            }
 
             bool handPinching;
             Vector3 handOrigin, handDirection, pinchCenter;
@@ -94,16 +116,27 @@ namespace ScooterHandoff
             // when the fingertip reaches the virtual panel plane and an aim ray passes it.
             QuestRayButton nextHover = controllerTarget ?? handTarget;
             SetHovered(nextHover);
+            if (!taskSelectionArmed && gameObject.scene.name == "task_selection")
+            {
+                bool neutral = (controllerTracked || handTracked) && !controllerSelectHeld &&
+                    !controllerSelect && !handPinching && (trigger == null || !trigger.IsPressed());
+                neutralDuration = neutral ? neutralDuration + Time.unscaledDeltaTime : 0f;
+                taskSelectionArmed = neutralDuration >= 0.3f;
+                previousPinch = handTracked && handPinching;
+                return;
+            }
             if (controllerSelect && controllerTarget != null) controllerTarget.Select();
-            if (handPinching && handTarget != null && !previousPinch) handTarget.Select();
+            else if (handPinching && handTarget != null && !previousPinch) handTarget.Select();
             previousPinch = handTracked && handPinching;
         }
 
-        private bool TryGetControllerRay(out Vector3 origin, out Vector3 direction, out bool select)
+        private bool TryGetControllerRay(out Vector3 origin, out Vector3 direction, out bool select,
+            out bool selectHeld)
         {
             origin = default;
             direction = default;
             select = false;
+            selectHeld = false;
 
             Vector3 localPosition = Vector3.zero;
             Quaternion localRotation = Quaternion.identity;
@@ -131,6 +164,7 @@ namespace ScooterHandoff
 
             origin = xrOrigin != null ? xrOrigin.TransformPoint(localPosition) : localPosition;
             Quaternion worldRotation = xrOrigin != null ? xrOrigin.rotation * localRotation : localRotation;
+            trackedRotation = worldRotation;
             direction = worldRotation * Vector3.forward;
             bool triggerPressed = false;
             if (rightController.isValid) rightController.TryGetFeatureValue(UnityEngine.XR.CommonUsages.triggerButton, out triggerPressed);
@@ -140,9 +174,46 @@ namespace ScooterHandoff
             triggerPressed |= OVRInput.Get(OVRInput.Axis1D.PrimaryIndexTrigger, OVRInput.Controller.RTouch) >= 0.75f;
             bool triggerDown = triggerPressed && !previousControllerTrigger;
             previousControllerTrigger = triggerPressed;
+            selectHeld = triggerPressed;
             select = triggerDown || (trigger != null && trigger.WasPressedThisFrame()) ||
                 OVRInput.GetDown(OVRInput.Button.PrimaryIndexTrigger, OVRInput.Controller.RTouch);
             return direction.sqrMagnitude > 0.5f;
+        }
+
+        private QuestDraggablePlacement RaycastPlacement(Vector3 origin, Vector3 direction)
+        {
+            RaycastHit[] hits = Physics.RaycastAll(origin, direction, rayLength, Physics.DefaultRaycastLayers,
+                QueryTriggerInteraction.Ignore);
+            System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+            foreach (RaycastHit hit in hits)
+            {
+                QuestDraggablePlacement placement = hit.collider.GetComponentInParent<QuestDraggablePlacement>();
+                if (placement != null && placement.Contains(hit.collider)) return placement;
+            }
+            return null;
+        }
+
+        private void BeginDrag(QuestDraggablePlacement placement, Vector3 origin, Vector3 direction)
+        {
+            Ray ray = new Ray(origin, direction);
+            if (placement.grabCollider == null || !placement.grabCollider.Raycast(ray, out RaycastHit hit, rayLength))
+                return;
+            dragging = placement;
+            initialControllerRotation = trackedRotation;
+            initialObjectRotation = placement.transform.rotation;
+            dragDistance = hit.distance;
+            dragOffset = placement.transform.position - hit.point;
+        }
+
+        private void UpdateDrag(Vector3 origin, Vector3 direction)
+        {
+            if (dragging == null) return;
+            Vector2 stick = OVRInput.Get(OVRInput.Axis2D.PrimaryThumbstick, OVRInput.Controller.RTouch);
+            if (Mathf.Abs(stick.y) > 0.15f)
+                dragDistance = Mathf.Clamp(dragDistance + stick.y * Time.unscaledDeltaTime, 0.12f, rayLength);
+            Quaternion delta = trackedRotation * Quaternion.Inverse(initialControllerRotation);
+            dragging.transform.SetPositionAndRotation(origin + direction * dragDistance + delta * dragOffset,
+                delta * initialObjectRotation);
         }
 
         private bool TryGetTrackedHandInput(out Vector3 origin, out Vector3 direction, out bool pinching,

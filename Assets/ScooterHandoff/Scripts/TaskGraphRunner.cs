@@ -36,6 +36,7 @@ namespace ScooterHandoff
                 return plan.actions[currentActionIndex];
             }
         }
+        public bool IsFinalInstruction => CurrentAction != null && currentActionIndex == plan.actions.Length - 1;
         public bool IsReady { get { return phaseReady; } }
         public bool IsPaused { get { return paused; } }
         public bool IsHelpRequested { get { return helpRequested; } }
@@ -87,13 +88,47 @@ namespace ScooterHandoff
                 return;
             }
 
+            if (condition == StudyCondition.ComputerControlled)
+                ConfigureMarkerInstructions();
+
             if (eventLogger != null)
             {
                 eventLogger.BeginSession(condition.ToString(), plan.taskId);
-                eventLogger.Record("TaskStarted", "", GuidancePhase.Find.ToString(), plan.taskName);
+                eventLogger.Record("TaskStarted", "",
+                    GuidancePhase.Work.ToString(), plan.taskName);
             }
             SelectNextExecutableAction();
         }
+
+        private void ConfigureMarkerInstructions()
+        {
+            if (plan.taskId == "folding_latch")
+            {
+                plan.actions = new[] {
+                    MarkerStep("F1_open_folding_latch", "folding_latch", "Find the folding latch and open it."),
+                    MarkerStep("F2_find_pusher", "rounded_tip_pusher", "Find the rounded-tip pusher tool."),
+                    MarkerStep("F2_press_recessed_pin", "recessed_release_pin", "Find the pin and push it with the rounded-tip tool."),
+                    MarkerStep("F3_fold_handlebar", "folding_handlebar", "Find the handlebar and fold it toward the scooter body.")
+                };
+            }
+            else if (plan.taskId == "saddle_assembly")
+            {
+                plan.actions = new[] {
+                    MarkerStep("S1_open_seat_post_clamp", "seat_post_clamp", "Find the seat-post clamp and open it."),
+                    MarkerStep("S2_position_seat_post", "seat_post", "Find the seat post and position it so the white safety line is covered."),
+                    MarkerStep("S3_close_seat_post_clamp", "seat_post_clamp", "Find the seat-post clamp again and close it.")
+                };
+            }
+        }
+
+        private static TaskAction MarkerStep(string id, string marker, string prompt)
+        {
+            return new TaskAction { actionId = id, targetIds = new[] { marker }, workPrompt = prompt,
+                instruction = prompt, completionCriterion = "Instruction advanced for " + marker,
+                requiresObserverConfirmation = false };
+        }
+
+        public bool IsReviewingCompletedAction => CurrentAction != null && completedActions.Contains(CurrentAction.actionId);
 
         public string[] GetActiveTargetIds()
         {
@@ -171,6 +206,65 @@ namespace ScooterHandoff
             SetReady(true, evidence + ": " + note);
         }
 
+        public void RequestComputerControlNext()
+        {
+            if (condition != StudyCondition.ComputerControlled || paused || phase != GuidancePhase.Work) return;
+            TaskAction action = CurrentAction;
+            if (action == null) return;
+
+            if (completedActions.Contains(action.actionId))
+            {
+                Log(StudyEventKind.UserAdvanced, "A pressed: return to next incomplete instruction");
+                SelectNextExecutableAction();
+                return;
+            }
+
+            Log(StudyEventKind.UserAdvanced, "A pressed: manual continuation without QR verification");
+            ReportValidatedCompletion(CompletionEvidence.ParticipantConfirmed,
+                "Participant pressed Quest A to continue without QR verification.");
+        }
+
+        // B displays the preceding action, including the final action after completion.
+        // Reopen the instruction so it can be completed again by QR or controller.
+        public void RequestComputerControlBack()
+        {
+            if (condition == StudyCondition.ComputerControlled) ReopenPreviousInstruction();
+        }
+
+        private void ReopenPreviousInstruction()
+        {
+            if (paused || plan == null || plan.actions == null) return;
+
+            int searchFrom = phase == GuidancePhase.Complete ? plan.actions.Length : currentActionIndex;
+            if (phase != GuidancePhase.Complete && phase != GuidancePhase.Work) return;
+            int previousIndex = -1;
+            for (int i = searchFrom - 1; i >= 0; i--)
+            {
+                if (plan.actions[i] != null)
+                {
+                    previousIndex = i;
+                    break;
+                }
+            }
+
+            if (previousIndex < 0)
+            {
+                Log(StudyEventKind.UserBack, "B pressed: already at the first instruction");
+                return;
+            }
+
+            GuidancePhase oldPhase = phase;
+            completedActions.Remove(plan.actions[previousIndex].actionId);
+            currentActionIndex = previousIndex;
+            phase = GuidancePhase.Work;
+            phaseReady = false;
+            safetyNoteVisible = false;
+            helpRequested = false;
+            Log(StudyEventKind.UserBack, "show previous instruction");
+            Log(StudyEventKind.PhaseChanged, oldPhase + "->Work;trigger=" + TransitionTrigger() + "-back");
+            NotifyState();
+        }
+
         public void ConfirmCurrentPhaseReady()
         {
             if (paused || phase == GuidancePhase.Complete || phase == GuidancePhase.Recover) return;
@@ -214,40 +308,8 @@ namespace ScooterHandoff
         // Back moves to the preceding instruction phase/action. Pause remains a separate control.
         public void RequestBack()
         {
-            if (paused || phase == GuidancePhase.Complete) return;
-            if (phase == GuidancePhase.Recover)
-            {
-                ResumeFromRecover();
-                return;
-            }
-
-            GuidancePhase previousPhase = phase;
-            if (phase == GuidancePhase.Work)
-                phase = GuidancePhase.Align;
-            else if (phase == GuidancePhase.Align)
-                phase = GuidancePhase.Find;
-            else if (phase == GuidancePhase.Find && currentActionIndex > 0)
-            {
-                TaskAction previousAction = plan.actions[currentActionIndex - 1];
-                if (previousAction == null) return;
-                completedActions.Remove(previousAction.actionId);
-                currentActionIndex--;
-                phase = GuidancePhase.Work;
-                seenTargets.Clear();
-                pickupCandidates.Clear();
-            }
-            else
-            {
-                Log(StudyEventKind.UserBack, "already at the first task phase");
-                return;
-            }
-
-            phaseReady = false;
-            safetyNoteVisible = false;
-            helpRequested = false;
-            Log(StudyEventKind.UserBack, "returned to previous instruction");
-            Log(StudyEventKind.PhaseChanged, previousPhase + "->" + phase + ";trigger=user-back");
-            NotifyState();
+            if (phase == GuidancePhase.Recover) ResumeFromRecover();
+            else ReopenPreviousInstruction();
         }
 
         // Kept as a compatibility entry point for older input bindings.
@@ -341,10 +403,13 @@ namespace ScooterHandoff
                 {
                     int previousIndex = currentActionIndex;
                     currentActionIndex = i;
-                    phase = GuidancePhase.Find;
+                    // Computer-controlled sessions present the action instruction
+                    // directly. A validated marker-state event advances the graph;
+                    // participants do not need Next/Back/Complete controls.
+                    phase = GuidancePhase.Work;
                     phaseReady = false;
                     if (previousIndex >= 0)
-                        Log(StudyEventKind.PhaseChanged, "nextAction=" + candidate.actionId + ";phase=Find;trigger=" + TransitionTrigger());
+                        Log(StudyEventKind.PhaseChanged, "nextAction=" + candidate.actionId + ";phase=" + phase + ";trigger=" + TransitionTrigger());
                     seenTargets.Clear();
                     pickupCandidates.Clear();
                     NotifyState();

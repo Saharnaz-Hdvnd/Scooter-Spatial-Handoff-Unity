@@ -234,7 +234,6 @@ public static class ScooterSegmentationPreviewBuilder
             if (tagMaterial.HasProperty("_BaseColor")) tagMaterial.SetColor("_BaseColor", color);
             backingRenderer.sharedMaterial = tagMaterial;
             var collider = backing.GetComponent<Collider>();
-            if (collider != null) UnityEngine.Object.DestroyImmediate(collider);
 
             var anchorMarker = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             anchorMarker.name = entry.label + " 3D Anchor";
@@ -265,6 +264,8 @@ public static class ScooterSegmentationPreviewBuilder
             if (textMeshFilter != null && textMeshFilter.sharedMesh != null)
                 labelHeight = Mathf.Max(labelHeight, textMeshFilter.sharedMesh.bounds.size.y + 0.012f);
             backing.transform.localScale = new Vector3(labelWidth, labelHeight, 1f);
+            var placement = labelObject.AddComponent<QuestDraggablePlacement>();
+            placement.grabCollider = collider;
 
             var leaderObject = new GameObject("Leader Line");
             leaderObject.transform.SetParent(labelObject.transform, false);

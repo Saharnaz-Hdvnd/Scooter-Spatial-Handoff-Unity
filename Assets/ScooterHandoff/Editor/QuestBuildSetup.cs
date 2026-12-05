@@ -21,12 +21,15 @@ using Unity.XR.CoreUtils;
 using UnityEngine.XR.ARFoundation;
 using UnityEngine.SceneManagement;
 using Meta.XR;
+using Meta.XR.MRUtilityKit;
 
 public static class QuestBuildSetup
 {
     private const string OutputPath = "Builds/Quest/ScooterHandoffStudy.apk";
     private const string ConditionSelectionScene = "Assets/Scenes/condition_selection.unity";
     private const string TaskSelectionScene = "Assets/Scenes/task_selection.unity";
+    private const string MrukPrefabPath = "Packages/com.meta.xr.mrutilitykit/Core/Tools/MRUK.prefab";
+    private const string OvrCameraRigPrefabPath = "Packages/com.meta.xr.sdk.core/Prefabs/OVRCameraRig.prefab";
     private static readonly string[] StudyScenes =
     {
         "Assets/Scenes/folding_latch_Study.unity",
@@ -81,16 +84,21 @@ public static class QuestBuildSetup
         metaProjectConfig.isPassthroughCameraAccessEnabled = false;
         metaProjectConfig.insightPassthroughEnabled = true;
         metaProjectConfig.handTrackingSupport = OVRProjectConfig.HandTrackingSupport.ControllersAndHands;
+        metaProjectConfig.anchorSupport = OVRProjectConfig.AnchorSupport.Enabled;
+        metaProjectConfig.sceneSupport = OVRProjectConfig.FeatureSupport.Required;
         if (metaProjectConfig.insightPassthroughSupport == OVRProjectConfig.FeatureSupport.None)
             metaProjectConfig.insightPassthroughSupport = OVRProjectConfig.FeatureSupport.Supported;
         EditorUtility.SetDirty(metaProjectConfig);
 
-        PlayerSettings.productName = "Scooter Spatial Handoff Study";
+        PlayerSettings.productName = "Scooter Spatial Handoff Computer Control Prototype";
         PlayerSettings.companyName = "Saharnaz Hdvnd";
-        PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, "com.saharnaz.scooterhandoffstudy");
+        // Keep this prototype install separate from the existing working APK.
+        PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, "com.saharnaz.scooterhandoffcomputercontrol");
         PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
         PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
+        PlayerSettings.Android.bundleVersionCode = 5;
         PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel32;
+        PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevel34;
         PlayerSettings.colorSpace = ColorSpace.Linear;
         EditorUserBuildSettings.buildAppBundle = false;
 
@@ -193,9 +201,13 @@ public static class QuestBuildSetup
 
     private static void EnsurePassthrough(Scene scene)
     {
-        OVRManager manager = scene.GetRootGameObjects()
-            .SelectMany(root => root.GetComponentsInChildren<OVRManager>(true)).FirstOrDefault();
+        OVRManager[] managers = scene.GetRootGameObjects()
+            .SelectMany(root => root.GetComponentsInChildren<OVRManager>(true)).ToArray();
+        OVRManager manager = managers.FirstOrDefault(candidate => candidate.GetComponentInParent<OVRCameraRig>() != null)
+            ?? managers.FirstOrDefault();
         if (manager == null) manager = new GameObject("OVR Manager").AddComponent<OVRManager>();
+        foreach (OVRManager duplicate in managers)
+            if (duplicate != null && duplicate != manager) UnityEngine.Object.DestroyImmediate(duplicate);
         manager.isInsightPassthroughEnabled = true;
 
         OVRPassthroughLayer layer = scene.GetRootGameObjects()
@@ -205,6 +217,66 @@ public static class QuestBuildSetup
         layer.enabled = true;
         EditorUtility.SetDirty(manager);
         EditorUtility.SetDirty(layer);
+    }
+
+    private static MRUK EnsureQrTracker(Scene scene)
+    {
+        MRUK mruk = scene.GetRootGameObjects()
+            .SelectMany(root => root.GetComponentsInChildren<MRUK>(true)).FirstOrDefault();
+        if (mruk == null)
+        {
+            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(MrukPrefabPath);
+            if (prefab == null)
+                throw new System.Exception("MRUK prefab not found at " + MrukPrefabPath);
+            GameObject instance = PrefabUtility.InstantiatePrefab(prefab, scene) as GameObject;
+            if (instance == null)
+                throw new System.Exception("Could not add MRUK prefab to " + scene.name);
+            mruk = instance.GetComponentInChildren<MRUK>(true);
+        }
+
+        if (mruk == null || mruk.SceneSettings == null)
+            throw new System.Exception("MRUK scene settings are missing in " + scene.name);
+
+        var trackerConfiguration = mruk.SceneSettings.TrackerConfiguration;
+        trackerConfiguration.QRCodeTrackingEnabled = true;
+        mruk.SceneSettings.TrackerConfiguration = trackerConfiguration;
+        EditorUtility.SetDirty(mruk);
+        return mruk;
+    }
+
+    private static OVRCameraRig EnsureMetaCameraRig(Scene scene)
+    {
+        OVRCameraRig cameraRig = scene.GetRootGameObjects()
+            .SelectMany(root => root.GetComponentsInChildren<OVRCameraRig>(true)).FirstOrDefault();
+        if (cameraRig == null)
+        {
+            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(OvrCameraRigPrefabPath);
+            if (prefab == null)
+                throw new System.Exception("Meta Camera Rig prefab not found at " + OvrCameraRigPrefabPath);
+            GameObject instance = PrefabUtility.InstantiatePrefab(prefab, scene) as GameObject;
+            if (instance == null)
+                throw new System.Exception("Could not add Meta Camera Rig to " + scene.name);
+            cameraRig = instance.GetComponentInChildren<OVRCameraRig>(true);
+        }
+
+        if (cameraRig == null)
+            throw new System.Exception("Meta Camera Rig component is missing in " + scene.name);
+
+        // The study scene renders through its Unity XR Origin. MRUK also expects
+        // Meta's Camera Rig in the scene for tracking-space and anchor support,
+        // but its duplicate eye cameras must never render or become Camera.main.
+        cameraRig.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+        cameraRig.disableEyeAnchorCameras = true;
+        foreach (var camera in cameraRig.GetComponentsInChildren<Camera>(true))
+        {
+            camera.enabled = false;
+            camera.tag = "Untagged";
+        }
+        foreach (var listener in cameraRig.GetComponentsInChildren<AudioListener>(true))
+            listener.enabled = false;
+
+        EditorUtility.SetDirty(cameraRig);
+        return cameraRig;
     }
 
     private static void ConfigureScenes()
@@ -259,12 +331,21 @@ public static class QuestBuildSetup
 
             if (scene.GetRootGameObjects().All(go => go.GetComponent<ARSession>() == null))
                 new GameObject("AR Session").AddComponent<ARSession>();
+            EnsureMetaCameraRig(scene);
             EnsurePassthrough(scene);
+
+            EnsureQrTracker(scene);
+
+            QrMarkerStepProgress markerProgress = managerObject.GetComponent<QrMarkerStepProgress>();
+            if (markerProgress == null) markerProgress = managerObject.AddComponent<QrMarkerStepProgress>();
+            markerProgress.runner = runner;
+
+            ComputerControlTaskMenuShortcut taskMenuShortcut = managerObject.GetComponent<ComputerControlTaskMenuShortcut>();
+            if (taskMenuShortcut == null) taskMenuShortcut = managerObject.AddComponent<ComputerControlTaskMenuShortcut>();
+            taskMenuShortcut.runner = runner;
 
             ConfigureOfflineGuidance(scene, managerObject, runner);
 
-            var questInput = managerObject.GetComponent<QuestControllerStudyInput>();
-            if (questInput != null) UnityEngine.Object.DestroyImmediate(questInput);
             var rayInteractors = scene.GetRootGameObjects()
                 .SelectMany(root => root.GetComponentsInChildren<QuestRayInteractor>(true)).ToArray();
             var rayInteractor = managerObject.GetComponent<QuestRayInteractor>();
@@ -275,8 +356,12 @@ public static class QuestBuildSetup
 
             var panelView = scene.GetRootGameObjects()
                 .SelectMany(root => root.GetComponentsInChildren<GuidancePanelView>(true)).FirstOrDefault();
-            if (panelView != null && panelView.controlsText != null)
-                panelView.controlsText.text = "Point with the right controller and pull the trigger to select.\nPinch with your right hand to select an option.\nPart recognition and alignment are manual.";
+            if (panelView != null)
+            {
+                panelView.qrMarkerProgress = markerProgress;
+                if (panelView.controlsText != null)
+                    panelView.controlsText.text = "";
+            }
 
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);

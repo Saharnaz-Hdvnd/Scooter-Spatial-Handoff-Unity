@@ -10,7 +10,7 @@
       "pickupTargetIds": [],
       "findPrompt": "Find the seat-post clamp.",
       "alignPrompt": "Move close enough to reach the clamp.",
-      "workPrompt": "Open the seat-post clamp.",
+      "workPrompt": "Find the seat-post clamp, move within reach, and open it.",
       "completionCriterion": "The participant reports completion; facilitator records observed physical completion.",
       "requiresObserverConfirmation": false,
       "safetyNote": "Keep the seat post supported while the clamp is open."
@@ -23,7 +23,7 @@
       "pickupTargetIds": [],
       "findPrompt": "Find the seat post and its white safety line.",
       "alignPrompt": "Align the post with the seat tube and keep the white safety line covered.",
-      "workPrompt": "Position the seat post until the white safety line is covered.",
+      "workPrompt": "Find the white safety line and position the seat post until the line is covered.",
       "completionCriterion": "The participant reports completion; facilitator records whether the white safety line is covered.",
       "requiresObserverConfirmation": false,
       "safetyNote": "Keep the white safety line covered; do not raise the post above it."
@@ -36,7 +36,7 @@
       "pickupTargetIds": [],
       "findPrompt": "Find the seat-post clamp again.",
       "alignPrompt": "Position your hand at the clamp lever.",
-      "workPrompt": "Close the seat-post clamp to secure the post.",
+      "workPrompt": "Find the clamp again and close it to secure the seat post.",
       "completionCriterion": "The participant reports completion; facilitator records observed physical completion.",
       "requiresObserverConfirmation": false,
       "safetyNote": "Check that the post remains secure after closing the clamp."
